@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#09090b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <title>FitTracker · Entrenamiento</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body data-page="entrenar">
+  <header class="topbar">
+    <div>
+      <h1 id="ent-grupo-titulo">Entrenamiento</h1>
+      <p id="ent-hora-inicio" class="muted">Inicio: — · Máximo 04:00:00</p>
+    </div>
+    <span id="ent-reloj" class="reloj-badge">00:00:00</span>
+  </header>
+
+  <main class="container">
+    <section id="descanso-banner" class="card descanso-card" hidden>
+      <div class="descanso-row">
+        <div>
+          <span class="label">Descanso entre series</span>
+          <strong id="descanso-tiempo" class="descanso-tiempo">01:00</strong>
+        </div>
+        <div class="acciones-grupo">
+          <button type="button" id="btn-descanso-mas15" class="btn-usar">+15 s</button>
+          <button type="button" id="btn-descanso-omitir" class="btn-del">Omitir</button>
+        </div>
+      </div>
+    </section>
+
+    <nav id="ent-selector-tarjetas" class="tarjetas-nav" aria-label="Elegir tarjeta de ejercicio"></nav>
+
+    <article id="ent-tarjeta" class="card tarjeta-ej" hidden>
+      <div class="chart-head">
+        <h2 id="ent-ej-nombre">—</h2>
+        <span id="ent-ej-num" class="muted">Tarjeta 1</span>
+      </div>
+      <img id="ent-ej-media" class="ej-preview" alt="Demostración del ejercicio" hidden />
+      <p id="ent-ej-instrucciones" class="muted ej-instrucciones" hidden></p>
+
+      <div id="ent-series-lista" class="series-editor"></div>
+
+      <button type="button" id="btn-add-serie-fila" class="btn-ghost">+ Agregar serie</button>
+    </article>
+
+    <section id="ent-sin-sesion" class="card form-grid" hidden>
+      <h2>No hay un grupo activo</h2>
+      <p class="muted">Elegí un grupo y tocá «Usar grupo» en Ejercicios para abrir sus tarjetas.</p>
+      <a class="tab active" href="./ejercicios.html">Volver a Ejercicios</a>
+    </section>
+
+    <button type="button" id="btn-finalizar-entrenar" class="btn-gold">Finalizar entrenamiento</button>
+  </main>
+
+  <nav class="tabbar" aria-label="Páginas">
+    <a class="tab active" href="./ejercicios.html">Ejercicios</a>
+    <a class="tab" href="./index.html">Progreso</a>
+    <a class="tab" href="./comidas.html">Comidas</a>
+  </nav>
+
+  <script src="app.js"></script>
+</body>
+</html>
