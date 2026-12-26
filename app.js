@@ -59,6 +59,128 @@ function crearItem(titulo, subtitulo, onDelete) {
   li.append(info, del);
   return li;
 }
+function renderGraficoPeso() {
+  const canvas = document.getElementById("grafico-peso");
+  const deltaEl = document.getElementById("peso-delta");
+  const ctx = canvas.getContext("2d");
+
+  const dpr = window.devicePixelRatio || 1;
+  const width = canvas.clientWidth || 320;
+  const height = canvas.clientHeight || 170;
+  canvas.width = Math.round(width * dpr);
+  canvas.height = Math.round(height * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+
+  const serie = [...datos.pesos].sort(
+    (a, b) => a.fecha.localeCompare(b.fecha) || a.id - b.id
+  );
+
+  if (!serie.length) {
+    deltaEl.textContent = "Sin registros";
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "13px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("Cargá al menos 1 peso para ver el gráfico", width / 2, height / 2);
+    return;
+  }
+
+  const primero = serie[0].kg;
+  const ultimo = serie[serie.length - 1].kg;
+  const diff = ultimo - primero;
+  if (serie.length === 1) {
+    deltaEl.textContent = `Inicio: ${ultimo.toFixed(1)} kg`;
+  } else {
+    const signo = diff > 0 ? "+" : "";
+    deltaEl.textContent = `${signo}${diff.toFixed(1)} kg (${serie.length} reg.)`;
+  }
+
+  const pad = { top: 18, right: 16, bottom: 26, left: 42 };
+  const plotW = width - pad.left - pad.right;
+  const plotH = height - pad.top - pad.bottom;
+
+  const valores = serie.map((p) => p.kg);
+  let minKg = Math.min(...valores);
+  let maxKg = Math.max(...valores);
+  const margen = Math.max(0.5, (maxKg - minKg) * 0.2);
+  minKg -= margen;
+  maxKg += margen;
+
+  const xPos = (i) =>
+    serie.length === 1 ? pad.left + plotW / 2 : pad.left + (i / (serie.length - 1)) * plotW;
+  const yPos = (kg) =>
+    pad.top + plotH - ((kg - minKg) / (maxKg - minKg)) * plotH;
+
+  ctx.strokeStyle = "#334155";
+  ctx.lineWidth = 1;
+  ctx.fillStyle = "#94a3b8";
+  ctx.font = "11px system-ui, sans-serif";
+  ctx.textAlign = "right";
+  ctx.textBaseline = "middle";
+
+  for (let i = 0; i <= 2; i++) {
+    const val = minKg + ((maxKg - minKg) * i) / 2;
+    const y = yPos(val);
+    ctx.beginPath();
+    ctx.moveTo(pad.left, y);
+    ctx.lineTo(width - pad.right, y);
+    ctx.stroke();
+    ctx.fillText(`${val.toFixed(1)}`, pad.left - 6, y);
+  }
+
+  if (serie.length > 1) {
+    ctx.beginPath();
+    serie.forEach((p, i) => {
+      const x = xPos(i);
+      const y = yPos(p.kg);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.lineTo(xPos(serie.length - 1), pad.top + plotH);
+    ctx.lineTo(xPos(0), pad.top + plotH);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(56, 189, 248, 0.14)";
+    ctx.fill();
+
+    ctx.beginPath();
+    serie.forEach((p, i) => {
+      const x = xPos(i);
+      const y = yPos(p.kg);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.strokeStyle = "#38bdf8";
+    ctx.lineWidth = 2.5;
+    ctx.lineJoin = "round";
+    ctx.stroke();
+  }
+
+  serie.forEach((p, i) => {
+    ctx.beginPath();
+    ctx.arc(xPos(i), yPos(p.kg), 3.8, 0, Math.PI * 2);
+    ctx.fillStyle = "#0f172a";
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#38bdf8";
+    ctx.stroke();
+  });
+
+  const etiquetaCorta = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+  ctx.fillStyle = "#94a3b8";
+  ctx.textBaseline = "top";
+  ctx.textAlign = "left";
+  ctx.fillText(etiquetaCorta(serie[0].fecha), pad.left, pad.top + plotH + 8);
+  if (serie.length > 1) {
+    ctx.textAlign = "right";
+    ctx.fillText(
+      etiquetaCorta(serie[serie.length - 1].fecha),
+      width - pad.right,
+      pad.top + plotH + 8
+    );
+  }
+}
+
+window.addEventListener("resize", renderGraficoPeso);
 
 function render() {
   const fecha = inputFecha.value;
@@ -250,7 +372,8 @@ inputFecha.addEventListener("change", () => {
     Number(inputFecha.value.slice(5, 7)) - 1,
     1
   );
-  renderCalendario();
+  renderCalendario(); 
+  renderGraficoPeso();
 });
 render();
 
