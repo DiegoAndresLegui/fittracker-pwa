@@ -5,6 +5,8 @@ const CATALOGO_KEY = "fittracker_catalogo_v5";
 const DATASET_BASE = "./";
 const CATALOGO_URL = "./exercises.json";
 const MAX_SESION_MS = 4 * 60 * 60 * 1000;
+const DESCANSO_BASE_MS = 60 * 1000;
+const DESCANSO_EXTRA_MS = 15 * 1000;
 
 function cargarDatos() {
   try {
@@ -130,58 +132,55 @@ function poblarDesplegableEjercicios(selectId, categoria, equipo, previewId, ins
   mostrarInstruccionesEjercicio(inst, "");
 }
 
-function refrescarFiltrosFormulario(prefijo) {
+function refrescarListaEjercicios(prefijo) {
   const catId = `${prefijo}-categoria`;
   const eqId = `${prefijo}-equipment`;
   const ejId = prefijo === "grp" ? "grp-ej-select" : "ej-select";
   const previewId = prefijo === "grp" ? "grp-ej-preview" : "ej-preview";
   const instId = prefijo === "grp" ? "grp-ej-instrucciones" : "ej-instrucciones";
 
-  const catActual = document.getElementById(catId)?.value || "";
-  const eqActual = document.getElementById(eqId)?.value || "";
-
-  const categorias = [...new Set(catalogo.map((e) => e.categoria).filter(Boolean))].sort();
-  const catElegida = poblarSelectOpciones(catId, categorias, "Todas las zonas", catActual);
-
-  const equiposDisponibles = [
-    ...new Set(
-      catalogo
-        .filter((e) => !catElegida || e.categoria === catElegida)
-        .map((e) => e.equipo)
-        .filter(Boolean)
-    )
-  ].sort();
-  const eqElegido = poblarSelectOpciones(
-    eqId,
-    equiposDisponibles,
-    `Todo el equipamiento (${equiposDisponibles.length})`,
-    eqActual
-  );
+  const catElegida = document.getElementById(catId)?.value || "";
+  const eqElegido = document.getElementById(eqId)?.value || "";
 
   poblarDesplegableEjercicios(ejId, catElegida, eqElegido, previewId, instId);
 }
 
 function inicializarSelectoresCatalogo() {
-  refrescarFiltrosFormulario("grp");
-  refrescarFiltrosFormulario("ej");
+  const categorias = [...new Set(catalogo.map((e) => e.categoria).filter(Boolean))].sort();
+  const equipos = [...new Set(catalogo.map((e) => e.equipo).filter(Boolean))].sort();
+
+  ["grp", "ej"].forEach((prefijo) => {
+    poblarSelectOpciones(
+      `${prefijo}-categoria`,
+      categorias,
+      `Todas las zonas (${categorias.length})`,
+      ""
+    );
+    poblarSelectOpciones(
+      `${prefijo}-equipment`,
+      equipos,
+      `Todo el equipamiento (${equipos.length})`,
+      ""
+    );
+    refrescarListaEjercicios(prefijo);
+  });
 }
 
 async function cargarCatalogo() {
   const necesitaCatalogo =
-    document.getElementById("ej-select") || document.getElementById("grp-ej-select");
+    document.getElementById("ej-select") ||
+    document.getElementById("grp-ej-select") ||
+    document.body.dataset.page === "entrenar";
   if (!necesitaCatalogo) return;
 
   try {
-    const res = await fetch(`${CATALOGO_URL}?v=22`);
+    const res = await fetch(`${CATALOGO_URL}?t=${Date.now()}`, { cache: "no-store" });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const texto = await res.text();
     const inicioJson = texto.indexOf("[");
-    if (inicioJson === -1) throw new Error("JSON sin arreglo");
+    if (inicioJson === -1) throw new Error("El archivo no contiene un arreglo JSON");
     const lista = JSON.parse(texto.slice(inicioJson));
     catalogo = lista.map(normalizarEjercicioDataset).filter((e) => e.id && e.nombre);
-    try {
-      localStorage.setItem(CATALOGO_KEY, JSON.stringify(catalogo));
-    } catch (_) {}
   } catch (err) {
     try {
       const cache = localStorage.getItem(CATALOGO_KEY);
@@ -191,7 +190,7 @@ async function cargarCatalogo() {
       ["grp-ej-select", "ej-select"].forEach((id) => {
         const sel = document.getElementById(id);
         if (sel && sel.options[0]) {
-          sel.options[0].textContent = `Error al leer exercises.json (${err.message})`;
+          sel.options[0].textContent = `Error: ${err.message}`;
         }
       });
       return;
@@ -199,7 +198,7 @@ async function cargarCatalogo() {
   }
 
   inicializarSelectoresCatalogo();
-  renderSesionActiva();
+  renderPaginaEntrenar();
 }
 
 function formatearDuracion(ms) {
@@ -209,6 +208,13 @@ function formatearDuracion(ms) {
   const m = String(Math.floor((totalSeg % 3600) / 60)).padStart(2, "0");
   const s = String(totalSeg % 60).padStart(2, "0");
   return `${h}:${m}:${s}`;
+}
+
+function formatearMinSeg(ms) {
+  const seg = Math.max(0, Math.ceil(ms / 1000));
+  const m = String(Math.floor(seg / 60)).padStart(2, "0");
+  const s = String(seg % 60).padStart(2, "0");
+  return `${m}:${s}`;
 }
 
 function formatearHora(ms) {
@@ -270,7 +276,9 @@ function hoyLocal() {
 }
 
 const inputFecha = document.getElementById("fecha-activa");
-inputFecha.value = sessionStorage.getItem(FECHA_KEY) || hoyLocal();
+if (inputFecha) {
+  inputFecha.value = sessionStorage.getItem(FECHA_KEY) || hoyLocal();
+}
 
 const estado = document.getElementById("estado");
 function actualizarEstado() {
@@ -281,9 +289,10 @@ window.addEventListener("online", actualizarEstado);
 window.addEventListener("offline", actualizarEstado);
 actualizarEstado();
 
+const fechaBase = inputFecha ? inputFecha.value : hoyLocal();
 let mesVisible = new Date(
-  Number(inputFecha.value.slice(0, 4)),
-  Number(inputFecha.value.slice(5, 7)) - 1,
+  Number(fechaBase.slice(0, 4)),
+  Number(fechaBase.slice(5, 7)) - 1,
   1
 );
 
@@ -305,6 +314,22 @@ function guardarSesionActiva(sesion) {
   } else {
     localStorage.setItem(SESION_KEY, JSON.stringify(sesion));
   }
+}
+
+function crearTarjetaInicial(ej) {
+  return {
+    datasetId: ej.datasetId || ej.id || "",
+    nombre: ej.nombre,
+    categoria: ej.categoria || "",
+    equipo: ej.equipo || "",
+    instruccionesEs: ej.instruccionesEs || "",
+    imagen: ej.imagen || "",
+    gif: ej.gif || "",
+    series: [
+      { id: Date.now() + Math.random(), kg: "", reps: "", hecha: false, registroId: null },
+      { id: Date.now() + Math.random() + 1, kg: "", reps: "", hecha: false, registroId: null }
+    ]
+  };
 }
 
 function crearItem(titulo, subtitulo, onDelete, fotoSrc) {
@@ -343,7 +368,7 @@ function crearItem(titulo, subtitulo, onDelete, fotoSrc) {
   return li;
 }
 
-function finalizarSesionActiva(porTope = false) {
+function finalizarSesionActiva(porTope = false, redirigir = false) {
   const sesion = cargarSesionActiva();
   if (!sesion) return;
   const finMs = porTope
@@ -366,70 +391,260 @@ function finalizarSesionActiva(porTope = false) {
     clearInterval(timerInterval);
     timerInterval = null;
   }
+  if (redirigir) {
+    window.location.href = "./ejercicios.html";
+    return;
+  }
   render();
 }
 
-function actualizarRelojSesion() {
+function actualizarRelojesEntrenar() {
   const sesion = cargarSesionActiva();
-  const reloj = document.getElementById("sesion-reloj");
-  if (!sesion || !reloj) return;
-  const transcurrido = Date.now() - sesion.inicioMs;
-  if (transcurrido >= MAX_SESION_MS) {
-    reloj.textContent = "04:00:00";
-    finalizarSesionActiva(true);
-    return;
+  if (!sesion) return;
+
+  const reloj = document.getElementById("ent-reloj");
+  if (reloj) {
+    const transcurrido = Date.now() - sesion.inicioMs;
+    if (transcurrido >= MAX_SESION_MS) {
+      reloj.textContent = "04:00:00";
+      finalizarSesionActiva(true, false);
+      return;
+    }
+    reloj.textContent = formatearDuracion(transcurrido);
   }
-  reloj.textContent = formatearDuracion(transcurrido);
+
+  const banner = document.getElementById("descanso-banner");
+  const tiempoEl = document.getElementById("descanso-tiempo");
+  if (banner && tiempoEl) {
+    const restante = sesion.descansoFinMs ? sesion.descansoFinMs - Date.now() : 0;
+    if (restante > 0) {
+      banner.hidden = false;
+      tiempoEl.textContent = formatearMinSeg(restante);
+    } else {
+      banner.hidden = true;
+      if (sesion.descansoFinMs) {
+        sesion.descansoFinMs = null;
+        guardarSesionActiva(sesion);
+      }
+    }
+  }
 }
 
-function renderSesionActiva() {
-  const card = document.getElementById("sesion-activa-card");
-  if (!card) return;
+function renderPaginaEntrenar() {
+  if (document.body.dataset.page !== "entrenar") return;
+
   const sesion = cargarSesionActiva();
-  if (!sesion) {
-    card.hidden = true;
-    if (timerInterval) {
-      clearInterval(timerInterval);
-      timerInterval = null;
-    }
+  const card = document.getElementById("ent-tarjeta");
+  const nav = document.getElementById("ent-selector-tarjetas");
+  const sinSesion = document.getElementById("ent-sin-sesion");
+  const btnFin = document.getElementById("btn-finalizar-entrenar");
+
+  if (!sesion || !Array.isArray(sesion.tarjetas) || !sesion.tarjetas.length) {
+    if (card) card.hidden = true;
+    if (nav) nav.replaceChildren();
+    if (sinSesion) sinSesion.hidden = false;
+    if (btnFin) btnFin.hidden = true;
     return;
   }
 
-  card.hidden = false;
-  document.getElementById("sesion-grupo-titulo").textContent = sesion.grupoNombre;
-  document.getElementById("sesion-hora-inicio").textContent =
+  if (sinSesion) sinSesion.hidden = true;
+  if (btnFin) btnFin.hidden = false;
+  if (card) card.hidden = false;
+
+  document.getElementById("ent-grupo-titulo").textContent = sesion.grupoNombre;
+  document.getElementById("ent-hora-inicio").textContent =
     `Inicio: ${formatearHora(sesion.inicioMs)} · Máximo 04:00:00`;
 
-  const total = sesion.ejercicios.length;
-  const ejBox = document.getElementById("sesion-ej-box");
-  if (sesion.indice >= total) {
-    document.getElementById("sesion-paso").textContent = "Grupo completado";
-    ejBox.hidden = true;
-  } else {
-    ejBox.hidden = false;
-    const actual = sesion.ejercicios[sesion.indice];
-    const delCatalogo = catalogo.find(
-      (c) => c.id === actual.datasetId || c.nombre === actual.nombre
-    );
-    const serieNum = (sesion.seriesGuardadas || 0) + 1;
-    document.getElementById("sesion-paso").textContent =
-      `Ejercicio ${sesion.indice + 1} de ${total}`;
-    document.getElementById("sesion-ej-nombre").textContent = actual.nombre;
-    document.getElementById("sesion-serie-actual").textContent = `Cargando serie ${serieNum}`;
-    mostrarMediaEjercicio(document.getElementById("sesion-ej-media"), {
-      gif: actual.gif || delCatalogo?.gif || "",
-      imagen: actual.imagen || delCatalogo?.imagen || ""
-    });
-    mostrarInstruccionesEjercicio(
-      document.getElementById("sesion-ej-instrucciones"),
-      actual.instruccionesEs || delCatalogo?.instruccionesEs || ""
-    );
-  }
+  const indice = Math.max(0, Math.min(sesion.tarjetas.length - 1, sesion.indice || 0));
+  sesion.indice = indice;
 
-  actualizarRelojSesion();
+  nav.replaceChildren();
+  sesion.tarjetas.forEach((t, i) => {
+    const pill = document.createElement("button");
+    pill.type = "button";
+    pill.className = "tarjeta-pill";
+    pill.textContent = String(i + 1);
+    pill.setAttribute("aria-label", `Tarjeta ${i + 1}: ${t.nombre}`);
+    if (i === indice) pill.classList.add("activa");
+    if (t.series.length > 0 && t.series.every((s) => s.hecha)) {
+      pill.classList.add("completa");
+    }
+    pill.addEventListener("click", () => {
+      const actual = cargarSesionActiva();
+      if (!actual) return;
+      actual.indice = i;
+      guardarSesionActiva(actual);
+      renderPaginaEntrenar();
+    });
+    nav.append(pill);
+  });
+
+  const tarjeta = sesion.tarjetas[indice];
+  const delCatalogo = catalogo.find(
+    (c) => c.id === tarjeta.datasetId || c.nombre === tarjeta.nombre
+  );
+  document.getElementById("ent-ej-nombre").textContent = tarjeta.nombre;
+  document.getElementById("ent-ej-num").textContent =
+    `Tarjeta ${indice + 1} de ${sesion.tarjetas.length}`;
+
+  mostrarMediaEjercicio(document.getElementById("ent-ej-media"), {
+    gif: tarjeta.gif || delCatalogo?.gif || "",
+    imagen: tarjeta.imagen || delCatalogo?.imagen || ""
+  });
+  mostrarInstruccionesEjercicio(
+    document.getElementById("ent-ej-instrucciones"),
+    tarjeta.instruccionesEs || delCatalogo?.instruccionesEs || ""
+  );
+
+  const listaSeries = document.getElementById("ent-series-lista");
+  listaSeries.replaceChildren();
+
+  tarjeta.series.forEach((s, sIdx) => {
+    const fila = document.createElement("div");
+    fila.className = "serie-fila";
+    if (s.hecha) fila.classList.add("hecha");
+
+    const tag = document.createElement("span");
+    tag.className = "serie-tag";
+    tag.textContent = `Serie ${sIdx + 1}`;
+
+    const inputKg = document.createElement("input");
+    inputKg.type = "number";
+    inputKg.step = "0.5";
+    inputKg.min = "0";
+    inputKg.placeholder = "kg";
+    inputKg.value = s.kg;
+    inputKg.addEventListener("input", () => {
+      const act = cargarSesionActiva();
+      if (!act) return;
+      act.tarjetas[indice].series[sIdx].kg = inputKg.value;
+      guardarSesionActiva(act);
+    });
+
+    const inputReps = document.createElement("input");
+    inputReps.type = "number";
+    inputReps.min = "1";
+    inputReps.placeholder = "Reps";
+    inputReps.value = s.reps;
+    inputReps.addEventListener("input", () => {
+      const act = cargarSesionActiva();
+      if (!act) return;
+      act.tarjetas[indice].series[sIdx].reps = inputReps.value;
+      guardarSesionActiva(act);
+    });
+
+    const btnOk = document.createElement("button");
+    btnOk.type = "button";
+    btnOk.className = "btn-serie-ok";
+    btnOk.textContent = s.hecha ? "Hecha" : "Listo";
+    btnOk.addEventListener("click", () => {
+      const act = cargarSesionActiva();
+      if (!act) return;
+      const filaAct = act.tarjetas[indice].series[sIdx];
+      if (!filaAct.hecha) {
+        const regId = Date.now();
+        const kgNum = Number(filaAct.kg || 0);
+        const repsNum = Number(filaAct.reps || 1);
+        filaAct.hecha = true;
+        filaAct.registroId = regId;
+        datos.ejercicios.push({
+          id: regId,
+          fecha: act.fecha,
+          datasetId: act.tarjetas[indice].datasetId || "",
+          nombre: act.tarjetas[indice].nombre,
+          imagen: act.tarjetas[indice].imagen || "",
+          gif: act.tarjetas[indice].gif || "",
+          series: 1,
+          numeroSerie: sIdx + 1,
+          reps: repsNum,
+          peso: kgNum
+        });
+        act.descansoFinMs = Date.now() + DESCANSO_BASE_MS;
+        guardarDatos();
+      } else {
+        if (filaAct.registroId) {
+          datos.ejercicios = datos.ejercicios.filter((x) => x.id !== filaAct.registroId);
+          guardarDatos();
+        }
+        filaAct.hecha = false;
+        filaAct.registroId = null;
+      }
+      guardarSesionActiva(act);
+      renderPaginaEntrenar();
+    });
+
+    const btnDel = document.createElement("button");
+    btnDel.type = "button";
+    btnDel.className = "btn-del";
+    btnDel.textContent = "×";
+    btnDel.setAttribute("aria-label", `Eliminar serie ${sIdx + 1}`);
+    btnDel.addEventListener("click", () => {
+      const act = cargarSesionActiva();
+      if (!act) return;
+      const quitada = act.tarjetas[indice].series.splice(sIdx, 1)[0];
+      if (quitada?.registroId) {
+        datos.ejercicios = datos.ejercicios.filter((x) => x.id !== quitada.registroId);
+        guardarDatos();
+      }
+      guardarSesionActiva(act);
+      renderPaginaEntrenar();
+    });
+
+    fila.append(tag, inputKg, inputReps, btnOk, btnDel);
+    listaSeries.append(fila);
+  });
+
+  actualizarRelojesEntrenar();
   if (!timerInterval) {
-    timerInterval = setInterval(actualizarRelojSesion, 1000);
+    timerInterval = setInterval(actualizarRelojesEntrenar, 250);
   }
+}
+
+const btnAddSerieFila = document.getElementById("btn-add-serie-fila");
+if (btnAddSerieFila) {
+  btnAddSerieFila.addEventListener("click", () => {
+    const sesion = cargarSesionActiva();
+    if (!sesion) return;
+    const tarjeta = sesion.tarjetas[sesion.indice || 0];
+    const ultima = tarjeta.series[tarjeta.series.length - 1];
+    tarjeta.series.push({
+      id: Date.now(),
+      kg: ultima ? ultima.kg : "",
+      reps: ultima ? ultima.reps : "",
+      hecha: false,
+      registroId: null
+    });
+    guardarSesionActiva(sesion);
+    renderPaginaEntrenar();
+  });
+}
+
+const btnMas15 = document.getElementById("btn-descanso-mas15");
+if (btnMas15) {
+  btnMas15.addEventListener("click", () => {
+    const sesion = cargarSesionActiva();
+    if (!sesion) return;
+    const base = Math.max(Date.now(), sesion.descansoFinMs || Date.now());
+    sesion.descansoFinMs = base + DESCANSO_EXTRA_MS;
+    guardarSesionActiva(sesion);
+    actualizarRelojesEntrenar();
+  });
+}
+
+const btnOmitirDescanso = document.getElementById("btn-descanso-omitir");
+if (btnOmitirDescanso) {
+  btnOmitirDescanso.addEventListener("click", () => {
+    const sesion = cargarSesionActiva();
+    if (!sesion) return;
+    sesion.descansoFinMs = null;
+    guardarSesionActiva(sesion);
+    actualizarRelojesEntrenar();
+  });
+}
+
+const btnFinalizarEntrenar = document.getElementById("btn-finalizar-entrenar");
+if (btnFinalizarEntrenar) {
+  btnFinalizarEntrenar.addEventListener("click", () => finalizarSesionActiva(false, true));
 }
 
 function renderBorradorGrupo() {
@@ -483,13 +698,13 @@ function renderGrupos() {
       guardarSesionActiva({
         grupoId: g.id,
         grupoNombre: g.nombre,
-        fecha: inputFecha.value,
+        fecha: inputFecha ? inputFecha.value : hoyLocal(),
         inicioMs: Date.now(),
         indice: 0,
-        seriesGuardadas: 0,
-        ejercicios: g.ejercicios
+        descansoFinMs: null,
+        tarjetas: g.ejercicios.map(crearTarjetaInicial)
       });
-      renderSesionActiva();
+      window.location.href = "./entrenar.html";
     });
 
     const btnDel = document.createElement("button");
@@ -537,6 +752,7 @@ function renderCalendario() {
 
   const totalDias = new Date(anio, mes + 1, 0).getDate();
   const hoy = hoyLocal();
+  const fechaSel = inputFecha ? inputFecha.value : hoy;
 
   for (let d = 1; d <= totalDias; d++) {
     const fechaISO = `${prefijoMes}-${String(d).padStart(2, "0")}`;
@@ -547,10 +763,10 @@ function renderCalendario() {
 
     if (diasEjercitados.has(fechaISO)) btn.classList.add("ejercitado");
     if (fechaISO === hoy) btn.classList.add("hoy");
-    if (fechaISO === inputFecha.value) btn.classList.add("seleccionado");
+    if (fechaISO === fechaSel) btn.classList.add("seleccionado");
 
     btn.addEventListener("click", () => {
-      inputFecha.value = fechaISO;
+      if (inputFecha) inputFecha.value = fechaISO;
       sessionStorage.setItem(FECHA_KEY, fechaISO);
       render();
     });
@@ -688,7 +904,7 @@ function renderGraficoPeso() {
 }
 
 function render() {
-  const fecha = inputFecha.value;
+  const fecha = inputFecha ? inputFecha.value : hoyLocal();
   const ejsDia = (datos.ejercicios || []).filter((e) => e.fecha === fecha);
   const comsDia = (datos.comidas || []).filter((c) => c.fecha === fecha);
   const sesDia = (datos.sesiones || []).filter((s) => s.fecha === fecha);
@@ -807,20 +1023,22 @@ function render() {
 
   renderGrupos();
   renderBorradorGrupo();
-  renderSesionActiva();
+  renderPaginaEntrenar();
   renderCalendario();
   renderGraficoPeso();
 }
 
-inputFecha.addEventListener("change", () => {
-  sessionStorage.setItem(FECHA_KEY, inputFecha.value);
-  mesVisible = new Date(
-    Number(inputFecha.value.slice(0, 4)),
-    Number(inputFecha.value.slice(5, 7)) - 1,
-    1
-  );
-  render();
-});
+if (inputFecha) {
+  inputFecha.addEventListener("change", () => {
+    sessionStorage.setItem(FECHA_KEY, inputFecha.value);
+    mesVisible = new Date(
+      Number(inputFecha.value.slice(0, 4)),
+      Number(inputFecha.value.slice(5, 7)) - 1,
+      1
+    );
+    render();
+  });
+}
 
 const calPrev = document.getElementById("cal-prev");
 const calNext = document.getElementById("cal-next");
@@ -840,7 +1058,7 @@ if (calNext) {
 const grpCat = document.getElementById("grp-categoria");
 const grpEq = document.getElementById("grp-equipment");
 function actualizarComboGrupo() {
-  refrescarFiltrosFormulario("grp");
+  refrescarListaEjercicios("grp");
 }
 if (grpCat) grpCat.addEventListener("change", actualizarComboGrupo);
 if (grpEq) grpEq.addEventListener("change", actualizarComboGrupo);
@@ -848,7 +1066,7 @@ if (grpEq) grpEq.addEventListener("change", actualizarComboGrupo);
 const ejCat = document.getElementById("ej-categoria");
 const ejEq = document.getElementById("ej-equipment");
 function actualizarComboEjercicio() {
-  refrescarFiltrosFormulario("ej");
+  refrescarListaEjercicios("ej");
 }
 if (ejCat) ejCat.addEventListener("change", actualizarComboEjercicio);
 if (ejEq) ejEq.addEventListener("change", actualizarComboEjercicio);
@@ -929,55 +1147,6 @@ if (formGrupo) {
     guardarDatos();
     render();
   });
-}
-
-const btnGuardarSerie = document.getElementById("btn-guardar-serie");
-if (btnGuardarSerie) {
-  btnGuardarSerie.addEventListener("click", () => {
-    const sesion = cargarSesionActiva();
-    if (!sesion || sesion.indice >= sesion.ejercicios.length) return;
-    const reps = Number(document.getElementById("ses-reps").value);
-    const peso = Number(document.getElementById("ses-peso").value);
-    if (!reps || Number.isNaN(peso)) return;
-
-    const actual = sesion.ejercicios[sesion.indice];
-    const numeroSerie = (sesion.seriesGuardadas || 0) + 1;
-    datos.ejercicios.push({
-      id: Date.now(),
-      fecha: sesion.fecha,
-      datasetId: actual.datasetId || "",
-      nombre: actual.nombre,
-      imagen: actual.imagen || "",
-      gif: actual.gif || "",
-      series: 1,
-      numeroSerie,
-      reps,
-      peso
-    });
-    sesion.seriesGuardadas = numeroSerie;
-    guardarSesionActiva(sesion);
-    guardarDatos();
-    render();
-  });
-}
-
-const btnSiguienteEj = document.getElementById("btn-siguiente-ej");
-if (btnSiguienteEj) {
-  btnSiguienteEj.addEventListener("click", () => {
-    const sesion = cargarSesionActiva();
-    if (!sesion || sesion.indice >= sesion.ejercicios.length) return;
-    sesion.indice += 1;
-    sesion.seriesGuardadas = 0;
-    document.getElementById("ses-reps").value = "";
-    document.getElementById("ses-peso").value = "";
-    guardarSesionActiva(sesion);
-    render();
-  });
-}
-
-const btnFinalizarSesion = document.getElementById("btn-finalizar-sesion");
-if (btnFinalizarSesion) {
-  btnFinalizarSesion.addEventListener("click", () => finalizarSesionActiva(false));
 }
 
 const MENSAJES_PESO = {
