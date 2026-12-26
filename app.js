@@ -1,7 +1,7 @@
 const STORAGE_KEY = "fittracker_data_v1";
 const FECHA_KEY = "fittracker_fecha";
 const SESION_KEY = "fittracker_sesion_activa";
-const CATALOGO_KEY = "fittracker_catalogo_v4";
+const CATALOGO_KEY = "fittracker_catalogo_v5";
 const DATASET_BASE = "./";
 const CATALOGO_URL = "./exercises.json";
 const MAX_SESION_MS = 4 * 60 * 60 * 1000;
@@ -38,11 +38,12 @@ function guardarDatos() {
 function normalizarEjercicioDataset(item) {
   const relImg = String(item.image || "").trim().replace(/^\/+/, "");
   const relGif = String(item.gif_url || "").trim().replace(/^\/+/, "");
+  const rawEq = Array.isArray(item.equipment) ? item.equipment[0] : item.equipment;
   return {
     id: String(item.id || "").trim(),
     nombre: String(item.name || "").trim(),
     categoria: String(item.category || item.body_part || "").trim(),
-    equipo: String(item.equipment || "").trim(),
+    equipo: String(rawEq || "").trim(),
     instruccionesEs: String(item.instructions?.es || "").trim(),
     imagen: relImg ? `${DATASET_BASE}${relImg}` : "",
     gif: relGif ? `${DATASET_BASE}${relGif}` : ""
@@ -79,6 +80,27 @@ function mostrarInstruccionesEjercicio(el, texto) {
   el.hidden = false;
 }
 
+function poblarSelectOpciones(selectId, valores, textoTodos, valorActual) {
+  const sel = document.getElementById(selectId);
+  if (!sel) return "";
+  sel.replaceChildren();
+
+  const optTodos = document.createElement("option");
+  optTodos.value = "";
+  optTodos.textContent = textoTodos;
+  sel.append(optTodos);
+
+  valores.forEach((v) => {
+    const opt = document.createElement("option");
+    opt.value = v;
+    opt.textContent = v;
+    sel.append(opt);
+  });
+
+  sel.value = valores.includes(valorActual) ? valorActual : "";
+  return sel.value;
+}
+
 function poblarDesplegableEjercicios(selectId, categoria, equipo, previewId, instId) {
   const select = document.getElementById(selectId);
   const preview = document.getElementById(previewId);
@@ -94,7 +116,7 @@ function poblarDesplegableEjercicios(selectId, categoria, equipo, previewId, ins
   placeholder.value = "";
   placeholder.textContent = filtrados.length
     ? `Elegí un ejercicio (${filtrados.length})`
-    : "Sin ejercicios disponibles";
+    : "Sin ejercicios para ese filtro";
   select.append(placeholder);
 
   filtrados.forEach((ej) => {
@@ -108,43 +130,40 @@ function poblarDesplegableEjercicios(selectId, categoria, equipo, previewId, ins
   mostrarInstruccionesEjercicio(inst, "");
 }
 
-function inicializarSelectoresCatalogo() {
+function refrescarFiltrosFormulario(prefijo) {
+  const catId = `${prefijo}-categoria`;
+  const eqId = `${prefijo}-equipment`;
+  const ejId = prefijo === "grp" ? "grp-ej-select" : "ej-select";
+  const previewId = prefijo === "grp" ? "grp-ej-preview" : "ej-preview";
+  const instId = prefijo === "grp" ? "grp-ej-instrucciones" : "ej-instrucciones";
+
+  const catActual = document.getElementById(catId)?.value || "";
+  const eqActual = document.getElementById(eqId)?.value || "";
+
   const categorias = [...new Set(catalogo.map((e) => e.categoria).filter(Boolean))].sort();
-  ["grp-categoria", "ej-categoria"].forEach((catId) => {
-    const selCat = document.getElementById(catId);
-    if (!selCat) return;
-    selCat.replaceChildren();
-    const todas = document.createElement("option");
-    todas.value = "";
-    todas.textContent = "Todas las zonas";
-    selCat.append(todas);
-    categorias.forEach((cat) => {
-      const opt = document.createElement("option");
-      opt.value = cat;
-      opt.textContent = cat;
-      selCat.append(opt);
-    });
-  });
+  const catElegida = poblarSelectOpciones(catId, categorias, "Todas las zonas", catActual);
 
-  const equipos = [...new Set(catalogo.map((e) => e.equipo).filter(Boolean))].sort();
-  ["grp-equipment", "ej-equipment"].forEach((eqId) => {
-    const selEq = document.getElementById(eqId);
-    if (!selEq) return;
-    selEq.replaceChildren();
-    const todos = document.createElement("option");
-    todos.value = "";
-    todos.textContent = "Todo el equipamiento";
-    selEq.append(todos);
-    equipos.forEach((eq) => {
-      const opt = document.createElement("option");
-      opt.value = eq;
-      opt.textContent = eq;
-      selEq.append(opt);
-    });
-  });
+  const equiposDisponibles = [
+    ...new Set(
+      catalogo
+        .filter((e) => !catElegida || e.categoria === catElegida)
+        .map((e) => e.equipo)
+        .filter(Boolean)
+    )
+  ].sort();
+  const eqElegido = poblarSelectOpciones(
+    eqId,
+    equiposDisponibles,
+    `Todo el equipamiento (${equiposDisponibles.length})`,
+    eqActual
+  );
 
-  poblarDesplegableEjercicios("grp-ej-select", "", "", "grp-ej-preview", "grp-ej-instrucciones");
-  poblarDesplegableEjercicios("ej-select", "", "", "ej-preview", "ej-instrucciones");
+  poblarDesplegableEjercicios(ejId, catElegida, eqElegido, previewId, instId);
+}
+
+function inicializarSelectoresCatalogo() {
+  refrescarFiltrosFormulario("grp");
+  refrescarFiltrosFormulario("ej");
 }
 
 async function cargarCatalogo() {
@@ -153,18 +172,30 @@ async function cargarCatalogo() {
   if (!necesitaCatalogo) return;
 
   try {
-    const res = await fetch(CATALOGO_URL);
-    if (!res.ok) throw new Error("HTTP " + res.status);
-    const lista = await res.json();
+    const res = await fetch(`${CATALOGO_URL}?v=22`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const texto = await res.text();
+    const inicioJson = texto.indexOf("[");
+    if (inicioJson === -1) throw new Error("JSON sin arreglo");
+    const lista = JSON.parse(texto.slice(inicioJson));
     catalogo = lista.map(normalizarEjercicioDataset).filter((e) => e.id && e.nombre);
     try {
       localStorage.setItem(CATALOGO_KEY, JSON.stringify(catalogo));
     } catch (_) {}
-  } catch (_) {
+  } catch (err) {
     try {
       const cache = localStorage.getItem(CATALOGO_KEY);
       if (cache) catalogo = JSON.parse(cache);
     } catch (_) {}
+    if (!catalogo.length) {
+      ["grp-ej-select", "ej-select"].forEach((id) => {
+        const sel = document.getElementById(id);
+        if (sel && sel.options[0]) {
+          sel.options[0].textContent = `Error al leer exercises.json (${err.message})`;
+        }
+      });
+      return;
+    }
   }
 
   inicializarSelectoresCatalogo();
@@ -809,13 +840,7 @@ if (calNext) {
 const grpCat = document.getElementById("grp-categoria");
 const grpEq = document.getElementById("grp-equipment");
 function actualizarComboGrupo() {
-  poblarDesplegableEjercicios(
-    "grp-ej-select",
-    grpCat ? grpCat.value : "",
-    grpEq ? grpEq.value : "",
-    "grp-ej-preview",
-    "grp-ej-instrucciones"
-  );
+  refrescarFiltrosFormulario("grp");
 }
 if (grpCat) grpCat.addEventListener("change", actualizarComboGrupo);
 if (grpEq) grpEq.addEventListener("change", actualizarComboGrupo);
@@ -823,13 +848,7 @@ if (grpEq) grpEq.addEventListener("change", actualizarComboGrupo);
 const ejCat = document.getElementById("ej-categoria");
 const ejEq = document.getElementById("ej-equipment");
 function actualizarComboEjercicio() {
-  poblarDesplegableEjercicios(
-    "ej-select",
-    ejCat ? ejCat.value : "",
-    ejEq ? ejEq.value : "",
-    "ej-preview",
-    "ej-instrucciones"
-  );
+  refrescarFiltrosFormulario("ej");
 }
 if (ejCat) ejCat.addEventListener("change", actualizarComboEjercicio);
 if (ejEq) ejEq.addEventListener("change", actualizarComboEjercicio);
@@ -1133,4 +1152,3 @@ if ("serviceWorker" in navigator) {
     });
   });
 }
-
