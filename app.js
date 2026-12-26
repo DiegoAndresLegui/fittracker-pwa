@@ -397,7 +397,60 @@ function finalizarSesionActiva(porTope = false, redirigir = false) {
   }
   render();
 }
+async function pedirPermisoNotificacion() {
+  if (!("Notification" in window)) return false;
+  if (Notification.permission === "granted") return true;
+  if (Notification.permission === "denied") return false;
+  try {
+    const res = await Notification.requestPermission();
+    return res === "granted";
+  } catch (_) {
+    return false;
+  }
+}
 
+async function notificarFinDescanso(nombreEjercicio) {
+  reproducirPitidoDescanso();
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+
+  const opciones = {
+    body: nombreEjercicio
+      ? `Listo para la siguiente serie de ${nombreEjercicio}.`
+      : "Listo para la siguiente serie.",
+    icon: "./icons/icon-192.png",
+    tag: "fittracker-descanso",
+    renotify: true
+  };
+
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    if (reg && reg.showNotification) {
+      await reg.showNotification("Descanso terminado", opciones);
+      return;
+    }
+  } catch (_) {}
+
+  try {
+    new Notification("Descanso terminado", opciones);
+  } catch (_) {}
+}
+
+function reproducirPitidoDescanso() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.value = 880;
+    gain.gain.value = 0.12;
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.28);
+  } catch (_) {}
+}
 function actualizarRelojesEntrenar() {
   const sesion = cargarSesionActiva();
   if (!sesion) return;
