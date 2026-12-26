@@ -2,8 +2,14 @@ const STORAGE_KEY = "fittracker_data_v1";
 const FECHA_KEY = "fittracker_fecha";
 const SESION_KEY = "fittracker_sesion_activa";
 const CATALOGO_KEY = "fittracker_catalogo_v2";
-const DATASET_BASE = ["https://github.com/Alejor-Dev/ejercicios-dataset/main"
-
+const DATASET_BASE = [
+  "https:/",
+  "raw" + ".githubusercontent.com",
+  "Alejor-Dev",
+  "ejercicios-dataset",
+  "main",
+  ""
+].join("/");
 const MAX_SESION_MS = 4 * 60 * 60 * 1000;
 let catalogoCache = null;
 
