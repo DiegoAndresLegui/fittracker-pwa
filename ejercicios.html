@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#09090b" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <title>FitTracker · Ejercicios</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
@@ -32,8 +32,48 @@
       </article>
     </div>
 
+    <section id="sesion-activa-card" class="card sesion-card" hidden>
+      <div class="chart-head">
+        <h2 id="sesion-grupo-titulo">Grupo activo</h2>
+        <span id="sesion-paso" class="muted">Ejercicio 1 de 1</span>
+      </div>
+      <p id="sesion-reloj" class="reloj-display">00:00:00</p>
+      <p id="sesion-hora-inicio" class="muted sesion-meta">Inicio: — · Máximo 04:00:00</p>
+
+      <div id="sesion-ej-box" class="sesion-ej-box">
+        <strong id="sesion-ej-nombre" class="sesion-ej-nombre">—</strong>
+        <div class="row-3">
+          <input id="ses-series" type="number" min="1" max="50" placeholder="Series" />
+          <input id="ses-reps" type="number" min="1" max="200" placeholder="Reps" />
+          <input id="ses-peso" type="number" step="0.5" min="0" max="500" placeholder="kg" />
+        </div>
+        <button type="button" id="btn-completar-ej" class="btn-gold">Completar y siguiente</button>
+      </div>
+
+      <button type="button" id="btn-finalizar-sesion" class="btn-ghost">Finalizar entrenamiento</button>
+    </section>
+
+    <div class="card">
+      <h2>Mis grupos de ejercicios</h2>
+      <ul id="lista-grupos" class="lista"></ul>
+    </div>
+
+    <form id="form-grupo" class="card form-grid">
+      <h2>Crear grupo de ejercicios</h2>
+      <input id="grupo-nombre" type="text" placeholder="Nombre (ej: Tren superior)" required />
+      <div class="row-4">
+        <input id="grp-ej-nombre" type="text" placeholder="Ejercicio" />
+        <input id="grp-ej-series" type="number" min="1" max="50" placeholder="Ser." />
+        <input id="grp-ej-reps" type="number" min="1" max="200" placeholder="Reps" />
+        <input id="grp-ej-peso" type="number" step="0.5" min="0" max="500" placeholder="kg" />
+      </div>
+      <button type="button" id="btn-add-ej-grupo" class="btn-ghost">+ Sumar ejercicio al grupo</button>
+      <ul id="lista-borrador-grupo" class="lista"></ul>
+      <button type="submit">Guardar grupo</button>
+    </form>
+
     <form id="form-ejercicio" class="card form-grid">
-      <h2>Agregar ejercicio</h2>
+      <h2>Agregar ejercicio suelto</h2>
       <input id="ej-nombre" type="text" placeholder="Ejercicio (ej: Press banca)" required />
       <div class="row-3">
         <input id="ej-series" type="number" min="1" max="50" placeholder="Series" required />
@@ -42,6 +82,11 @@
       </div>
       <button type="submit">Guardar ejercicio</button>
     </form>
+
+    <div class="card">
+      <h2>Sesiones cronometradas de la fecha</h2>
+      <ul id="lista-sesiones" class="lista"></ul>
+    </div>
 
     <div class="card">
       <h2>Entrenamiento de la fecha</h2>
@@ -54,7 +99,6 @@
     <a class="tab" href="./index.html">Progreso</a>
     <a class="tab" href="./comidas.html">Comidas</a>
   </nav>
-
 
   <script src="app.js"></script>
 </body>
