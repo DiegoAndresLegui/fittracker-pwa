@@ -454,3 +454,17 @@ input[type="file"]::file-selector-button {
 .ej-preview[hidden] {
   display: none;
 }
+.ej-instrucciones {
+  margin: 0;
+  padding: 0.65rem 0.75rem;
+  border-radius: 10px;
+  border: 1px solid var(--gold-border);
+  background: var(--surface-alt);
+  color: var(--white-soft);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.ej-instrucciones[hidden] {
+  display: none;
+}
