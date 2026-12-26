@@ -12,7 +12,55 @@ function cargarDatos() {
 let datos = cargarDatos();
 
 function guardarDatos() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(datos));
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(datos));
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+function comprimirFoto(archivo) {
+  return new Promise((resolve) => {
+    if (!archivo) {
+      resolve(null);
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxLado = 720;
+        const escala = Math.min(1, maxLado / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * escala));
+        const h = Math.max(1, Math.round(img.height * escala));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL("image/jpeg", 0.72));
+      };
+      img.onerror = () => resolve(null);
+      img.src = reader.result;
+    };
+    reader.onerror = () => resolve(null);
+    reader.readAsDataURL(archivo);
+  });
+}
+
+function abrirVisor(src) {
+  const visor = document.getElementById("modal-visor");
+  const img = document.getElementById("visor-img");
+  if (!visor || !img || !src) return;
+  img.src = src;
+  visor.hidden = false;
+}
+
+const visorCerrar = document.getElementById("visor-cerrar");
+if (visorCerrar) {
+  visorCerrar.addEventListener("click", () => {
+    document.getElementById("modal-visor").hidden = true;
+  });
 }
 
 function hoyLocal() {
@@ -39,16 +87,30 @@ let mesVisible = new Date(
   1
 );
 
-function crearItem(titulo, subtitulo, onDelete) {
+function crearItem(titulo, subtitulo, onDelete, fotoSrc) {
   const li = document.createElement("li");
   li.className = "item";
+
+  const izq = document.createElement("div");
+  izq.className = "item-izq";
+
+  if (fotoSrc) {
+    const thumb = document.createElement("img");
+    thumb.src = fotoSrc;
+    thumb.alt = "Foto de progreso";
+    thumb.className = "peso-thumb";
+    thumb.addEventListener("click", () => abrirVisor(fotoSrc));
+    izq.append(thumb);
+  }
+
   const info = document.createElement("div");
   const strong = document.createElement("strong");
   strong.textContent = titulo;
   const small = document.createElement("small");
   small.textContent = subtitulo;
   info.append(strong, small);
-  li.append(info);
+  izq.append(info);
+  li.append(izq);
 
   if (onDelete) {
     const del = document.createElement("button");
@@ -275,11 +337,16 @@ function render() {
     } else {
       pesosOrdenados.forEach((p) => {
         listaPeso.append(
-          crearItem(`${p.kg} kg`, `${p.fecha}${p.nota ? " · " + p.nota : ""}`, () => {
-            datos.pesos = datos.pesos.filter((x) => x.id !== p.id);
-            guardarDatos();
-            render();
-          })
+          crearItem(
+            `${p.kg} kg`,
+            `${p.fecha}${p.nota ? " · " + p.nota : ""}`,
+            () => {
+              datos.pesos = datos.pesos.filter((x) => x.id !== p.id);
+              guardarDatos();
+              render();
+            },
+            p.foto || null
+          )
         );
       });
     }
@@ -379,15 +446,20 @@ function elegirAleatorio(lista) {
   return lista[Math.floor(Math.random() * lista.length)];
 }
 
-function registrarPesoYMostrarFeedback(fecha, kg, nota) {
+async function registrarPesoYMostrarFeedback(fecha, kg, nota, archivoFoto) {
+  const foto = await comprimirFoto(archivoFoto);
   const nuevo = {
     id: Date.now(),
     fecha,
     kg: Number(kg),
-    nota: String(nota || "").trim()
+    nota: String(nota || "").trim(),
+    foto
   };
   datos.pesos.push(nuevo);
-  guardarDatos();
+  if (!guardarDatos()) {
+    nuevo.foto = null;
+    guardarDatos();
+  }
   render();
 
   const ordenados = [...datos.pesos].sort(
@@ -427,12 +499,13 @@ function registrarPesoYMostrarFeedback(fecha, kg, nota) {
 
 const formPeso = document.getElementById("form-peso");
 if (formPeso) {
-  formPeso.addEventListener("submit", (e) => {
+  formPeso.addEventListener("submit", async (e) => {
     e.preventDefault();
     const kg = document.getElementById("peso-kg").value;
     const nota = document.getElementById("peso-nota").value;
+    const foto = document.getElementById("peso-foto").files[0] || null;
     e.target.reset();
-    registrarPesoYMostrarFeedback(inputFecha.value, kg, nota);
+    await registrarPesoYMostrarFeedback(inputFecha.value, kg, nota, foto);
   });
 }
 
@@ -493,12 +566,13 @@ if (modalPeso && document.body.dataset.page === "home") {
     modalPeso.hidden = true;
   });
 
-  document.getElementById("form-peso-modal").addEventListener("submit", (e) => {
+  document.getElementById("form-peso-modal").addEventListener("submit", async (e) => {
     e.preventDefault();
     const kg = document.getElementById("modal-peso-kg").value;
     const nota = document.getElementById("modal-peso-nota").value;
+    const foto = document.getElementById("modal-peso-foto").files[0] || null;
     e.target.reset();
-    registrarPesoYMostrarFeedback(hoyLocal(), kg, nota);
+    await registrarPesoYMostrarFeedback(hoyLocal(), kg, nota, foto);
   });
 }
 
