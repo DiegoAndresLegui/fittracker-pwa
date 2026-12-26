@@ -21,25 +21,6 @@
   </header>
 
   <main class="container">
-    <div class="stats">
-      <article class="stat">
-        <span class="label">Calorías del día</span>
-        <strong id="res-kcal">0 kcal</strong>
-      </article>
-      <article class="stat">
-        <span class="label">Proteína del día</span>
-        <strong id="res-prot">0 g</strong>
-      </article>
-      <article class="stat">
-        <span class="label">Series del día</span>
-        <strong id="res-series">0</strong>
-      </article>
-      <article class="stat">
-        <span class="label">Último peso</span>
-        <strong id="res-peso">—</strong>
-      </article>
-    </div>
-
     <div class="card">
       <div class="cal-head">
         <button type="button" id="cal-prev" class="cal-nav" aria-label="Mes anterior">‹</button>
@@ -51,6 +32,17 @@
       </div>
       <div id="cal-grid" class="cal-grid"></div>
       <p id="cal-resumen" class="muted cal-resumen">0 días ejercitados este mes</p>
+    </div>
+
+    <div class="stats">
+      <article class="stat">
+        <span class="label">Calorías del día</span>
+        <strong id="res-kcal">0 kcal</strong>
+      </article>
+      <article class="stat">
+        <span class="label">Último peso</span>
+        <strong id="res-peso">—</strong>
+      </article>
     </div>
 
     <div class="card">
@@ -74,7 +66,27 @@
     </div>
   </main>
 
-   <nav class="tabbar" aria-label="Páginas">
+  <div id="modal-peso" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-peso-titulo" hidden>
+    <div class="modal-card">
+      <h2 id="modal-peso-titulo">Peso de hoy</h2>
+      <div id="modal-vista-form">
+        <p class="muted modal-texto">Todavía no registraste tu peso de hoy. Cargalo ahora para seguir tu evolución.</p>
+        <form id="form-peso-modal" class="form-grid">
+          <input id="modal-peso-kg" type="number" step="0.1" min="20" max="300" placeholder="Peso en kg (ej: 78.5)" required />
+          <input id="modal-peso-nota" type="text" placeholder="Nota opcional (ej: en ayunas)" />
+          <button type="submit">Guardar peso de hoy</button>
+          <button type="button" id="modal-skip" class="btn-ghost">Ahora no</button>
+        </form>
+      </div>
+      <div id="modal-vista-feedback" hidden>
+        <p id="modal-diff" class="modal-diff"></p>
+        <p id="modal-mensaje" class="modal-mensaje"></p>
+        <button type="button" id="modal-cerrar" class="btn-gold">Continuar</button>
+      </div>
+    </div>
+  </div>
+
+  <nav class="tabbar" aria-label="Páginas">
     <a class="tab" href="./ejercicios.html">Ejercicios</a>
     <a class="tab active" href="./index.html">Progreso</a>
     <a class="tab" href="./comidas.html">Comidas</a>
