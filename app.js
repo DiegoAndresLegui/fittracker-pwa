@@ -1,12 +1,23 @@
 const STORAGE_KEY = "fittracker_data_v1";
 const FECHA_KEY = "fittracker_fecha";
+const SESION_KEY = "fittracker_sesion_activa";
+const MAX_SESION_MS = 4 * 60 * 60 * 1000;
 
 function cargarDatos() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        pesos: parsed.pesos || [],
+        ejercicios: parsed.ejercicios || [],
+        comidas: parsed.comidas || [],
+        grupos: parsed.grupos || [],
+        sesiones: parsed.sesiones || []
+      };
+    }
   } catch (_) {}
-  return { pesos: [], ejercicios: [], comidas: [] };
+  return { pesos: [], ejercicios: [], comidas: [], grupos: [], sesiones: [] };
 }
 
 let datos = cargarDatos();
@@ -18,6 +29,24 @@ function guardarDatos() {
   } catch (_) {
     return false;
   }
+}
+
+function formatearDuracion(ms) {
+  const acotado = Math.max(0, Math.min(MAX_SESION_MS, ms));
+  const totalSeg = Math.floor(acotado / 1000);
+  const h = String(Math.floor(totalSeg / 3600)).padStart(2, "0");
+  const m = String(Math.floor((totalSeg % 3600) / 60)).padStart(2, "0");
+  const s = String(totalSeg % 60).padStart(2, "0");
+  return `${h}:${m}:${s}`;
+}
+
+function formatearHora(ms) {
+  return new Date(ms).toLocaleTimeString("es-AR", {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false
+  });
 }
 
 function comprimirFoto(archivo) {
@@ -87,6 +116,26 @@ let mesVisible = new Date(
   1
 );
 
+let borradorGrupo = [];
+let timerInterval = null;
+
+function cargarSesionActiva() {
+  try {
+    const raw = localStorage.getItem(SESION_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function guardarSesionActiva(sesion) {
+  if (!sesion) {
+    localStorage.removeItem(SESION_KEY);
+  } else {
+    localStorage.setItem(SESION_KEY, JSON.stringify(sesion));
+  }
+}
+
 function crearItem(titulo, subtitulo, onDelete, fotoSrc) {
   const li = document.createElement("li");
   li.className = "item";
@@ -121,6 +170,154 @@ function crearItem(titulo, subtitulo, onDelete, fotoSrc) {
     li.append(del);
   }
   return li;
+}
+
+function finalizarSesionActiva(porTope = false) {
+  const sesion = cargarSesionActiva();
+  if (!sesion) return;
+  const finMs = porTope
+    ? sesion.inicioMs + MAX_SESION_MS
+    : Math.min(Date.now(), sesion.inicioMs + MAX_SESION_MS);
+  const duracionMs = Math.max(0, finMs - sesion.inicioMs);
+
+  datos.sesiones.push({
+    id: Date.now(),
+    fecha: sesion.fecha,
+    grupo: sesion.grupoNombre,
+    inicioMs: sesion.inicioMs,
+    finMs,
+    duracionMs,
+    topeAlcanzado: porTope || Date.now() - sesion.inicioMs >= MAX_SESION_MS
+  });
+  guardarSesionActiva(null);
+  guardarDatos();
+  if (timerInterval) {
+    clearInterval(timerInterval);
+    timerInterval = null;
+  }
+  render();
+}
+
+function actualizarRelojSesion() {
+  const sesion = cargarSesionActiva();
+  const reloj = document.getElementById("sesion-reloj");
+  if (!sesion || !reloj) return;
+  const transcurrido = Date.now() - sesion.inicioMs;
+  if (transcurrido >= MAX_SESION_MS) {
+    reloj.textContent = "04:00:00";
+    finalizarSesionActiva(true);
+    return;
+  }
+  reloj.textContent = formatearDuracion(transcurrido);
+}
+
+function renderSesionActiva() {
+  const card = document.getElementById("sesion-activa-card");
+  if (!card) return;
+  const sesion = cargarSesionActiva();
+  if (!sesion) {
+    card.hidden = true;
+    if (timerInterval) {
+      clearInterval(timerInterval);
+      timerInterval = null;
+    }
+    return;
+  }
+
+  card.hidden = false;
+  document.getElementById("sesion-grupo-titulo").textContent = sesion.grupoNombre;
+  document.getElementById("sesion-hora-inicio").textContent =
+    `Inicio: ${formatearHora(sesion.inicioMs)} · Máximo 04:00:00`;
+
+  const total = sesion.ejercicios.length;
+  const ejBox = document.getElementById("sesion-ej-box");
+  if (sesion.indice >= total) {
+    document.getElementById("sesion-paso").textContent = "Grupo completado";
+    ejBox.hidden = true;
+  } else {
+    ejBox.hidden = false;
+    const actual = sesion.ejercicios[sesion.indice];
+    document.getElementById("sesion-paso").textContent =
+      `Ejercicio ${sesion.indice + 1} de ${total}`;
+    document.getElementById("sesion-ej-nombre").textContent = actual.nombre;
+    document.getElementById("ses-series").value = actual.series;
+    document.getElementById("ses-reps").value = actual.reps;
+    document.getElementById("ses-peso").value = actual.peso;
+  }
+
+  actualizarRelojSesion();
+  if (!timerInterval) {
+    timerInterval = setInterval(actualizarRelojSesion, 1000);
+  }
+}
+
+function renderBorradorGrupo() {
+  const ul = document.getElementById("lista-borrador-grupo");
+  if (!ul) return;
+  ul.replaceChildren();
+  borradorGrupo.forEach((ej, idx) => {
+    ul.append(
+      crearItem(ej.nombre, `${ej.series}×${ej.reps} · ${ej.peso} kg`, () => {
+        borradorGrupo.splice(idx, 1);
+        renderBorradorGrupo();
+      })
+    );
+  });
+}
+
+function renderGrupos() {
+  const ul = document.getElementById("lista-grupos");
+  if (!ul) return;
+  ul.replaceChildren();
+  if (!datos.grupos.length) {
+    ul.append(crearItem("Sin grupos guardados", "Creá tu primer grupo abajo"));
+    return;
+  }
+
+  datos.grupos.forEach((g) => {
+    const li = document.createElement("li");
+    li.className = "item";
+
+    const info = document.createElement("div");
+    const strong = document.createElement("strong");
+    strong.textContent = g.nombre;
+    const small = document.createElement("small");
+    small.textContent = g.ejercicios.map((e) => e.nombre).join(" · ");
+    info.append(strong, small);
+
+    const acciones = document.createElement("div");
+    acciones.className = "acciones-grupo";
+
+    const btnUsar = document.createElement("button");
+    btnUsar.type = "button";
+    btnUsar.className = "btn-usar";
+    btnUsar.textContent = "Usar grupo";
+    btnUsar.addEventListener("click", () => {
+      guardarSesionActiva({
+        grupoId: g.id,
+        grupoNombre: g.nombre,
+        fecha: inputFecha.value,
+        inicioMs: Date.now(),
+        indice: 0,
+        ejercicios: g.ejercicios
+      });
+      renderSesionActiva();
+    });
+
+    const btnDel = document.createElement("button");
+    btnDel.type = "button";
+    btnDel.className = "btn-del";
+    btnDel.textContent = "Borrar";
+    btnDel.addEventListener("click", () => {
+      datos.grupos = datos.grupos.filter((x) => x.id !== g.id);
+      guardarDatos();
+      renderGrupos();
+    });
+
+    acciones.append(btnUsar, btnDel);
+    li.append(info, acciones);
+    ul.append(li);
+  });
 }
 
 function renderCalendario() {
@@ -306,6 +503,7 @@ function render() {
   const fecha = inputFecha.value;
   const ejsDia = (datos.ejercicios || []).filter((e) => e.fecha === fecha);
   const comsDia = (datos.comidas || []).filter((c) => c.fecha === fecha);
+  const sesDia = (datos.sesiones || []).filter((s) => s.fecha === fecha);
 
   const kcal = comsDia.reduce((acc, c) => acc + c.kcal, 0);
   const prot = comsDia.reduce((acc, c) => acc + c.prot, 0);
@@ -352,11 +550,34 @@ function render() {
     }
   }
 
+  const listaSes = document.getElementById("lista-sesiones");
+  if (listaSes) {
+    listaSes.replaceChildren();
+    if (!sesDia.length) {
+      listaSes.append(crearItem("Sin sesiones hoy", "Iniciá un grupo para cronometrar"));
+    } else {
+      sesDia.forEach((s) => {
+        const tope = s.topeAlcanzado ? " (tope 4 h)" : "";
+        listaSes.append(
+          crearItem(
+            s.grupo,
+            `${formatearHora(s.inicioMs)} → ${formatearHora(s.finMs)} · ${formatearDuracion(s.duracionMs)}${tope}`,
+            () => {
+              datos.sesiones = datos.sesiones.filter((x) => x.id !== s.id);
+              guardarDatos();
+              render();
+            }
+          )
+        );
+      });
+    }
+  }
+
   const listaEj = document.getElementById("lista-ejercicios");
   if (listaEj) {
     listaEj.replaceChildren();
     if (!ejsDia.length) {
-      listaEj.append(crearItem("Sin ejercicios hoy", "Agregá series, reps y carga"));
+      listaEj.append(crearItem("Sin ejercicios hoy", "Usá un grupo o agregá uno suelto"));
     } else {
       ejsDia.forEach((e) => {
         const vol = e.series * e.reps * e.peso;
@@ -389,6 +610,9 @@ function render() {
     }
   }
 
+  renderGrupos();
+  renderBorradorGrupo();
+  renderSesionActiva();
   renderCalendario();
   renderGraficoPeso();
 }
@@ -416,6 +640,76 @@ if (calNext) {
     mesVisible = new Date(mesVisible.getFullYear(), mesVisible.getMonth() + 1, 1);
     renderCalendario();
   });
+}
+
+const btnAddEjGrupo = document.getElementById("btn-add-ej-grupo");
+if (btnAddEjGrupo) {
+  btnAddEjGrupo.addEventListener("click", () => {
+    const nombre = document.getElementById("grp-ej-nombre").value.trim();
+    const series = Number(document.getElementById("grp-ej-series").value || 3);
+    const reps = Number(document.getElementById("grp-ej-reps").value || 10);
+    const peso = Number(document.getElementById("grp-ej-peso").value || 0);
+    if (!nombre) return;
+    borradorGrupo.push({ nombre, series, reps, peso });
+    document.getElementById("grp-ej-nombre").value = "";
+    document.getElementById("grp-ej-series").value = "";
+    document.getElementById("grp-ej-reps").value = "";
+    document.getElementById("grp-ej-peso").value = "";
+    renderBorradorGrupo();
+  });
+}
+
+const formGrupo = document.getElementById("form-grupo");
+if (formGrupo) {
+  formGrupo.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const nombreGrupo = document.getElementById("grupo-nombre").value.trim();
+    const pendiente = document.getElementById("grp-ej-nombre").value.trim();
+    if (pendiente) {
+      borradorGrupo.push({
+        nombre: pendiente,
+        series: Number(document.getElementById("grp-ej-series").value || 3),
+        reps: Number(document.getElementById("grp-ej-reps").value || 10),
+        peso: Number(document.getElementById("grp-ej-peso").value || 0)
+      });
+    }
+    if (!nombreGrupo || !borradorGrupo.length) return;
+    datos.grupos.push({
+      id: Date.now(),
+      nombre: nombreGrupo,
+      ejercicios: [...borradorGrupo]
+    });
+    borradorGrupo = [];
+    e.target.reset();
+    guardarDatos();
+    render();
+  });
+}
+
+const btnCompletarEj = document.getElementById("btn-completar-ej");
+if (btnCompletarEj) {
+  btnCompletarEj.addEventListener("click", () => {
+    const sesion = cargarSesionActiva();
+    if (!sesion || sesion.indice >= sesion.ejercicios.length) return;
+    const actual = sesion.ejercicios[sesion.indice];
+    datos.ejercicios.push({
+      id: Date.now(),
+      fecha: sesion.fecha,
+      nombre: actual.nombre,
+      series: Number(document.getElementById("ses-series").value || actual.series),
+      reps: Number(document.getElementById("ses-reps").value || actual.reps),
+      peso: Number(document.getElementById("ses-peso").value || actual.peso)
+    });
+    sesion.indice += 1;
+    guardarSesionActiva(sesion);
+    guardarDatos();
+    render();
+  });
+}
+
+const btnFinalizarSesion = document.getElementById("btn-finalizar-sesion");
+if (btnFinalizarSesion) {
+  btnFinalizarSesion.addEventListener("click", () => finalizarSesionActiva(false));
 }
 
 const MENSAJES_PESO = {
