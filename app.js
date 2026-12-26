@@ -128,7 +128,7 @@ function render() {
       );
     });
   }
-}
+  renderCalendario();}
 
 inputFecha.addEventListener("change", render);
 
@@ -174,7 +174,84 @@ document.getElementById("form-comida").addEventListener("submit", (e) => {
   guardarDatos();
   render();
 });
+let mesVisible = new Date(
+  Number(inputFecha.value.slice(0, 4)),
+  Number(inputFecha.value.slice(5, 7)) - 1,
+  1
+);
 
+function renderCalendario() {
+  const anio = mesVisible.getFullYear();
+  const mes = mesVisible.getMonth();
+  const prefijoMes = `${anio}-${String(mes + 1).padStart(2, "0")}`;
+
+  const nombreMes = new Intl.DateTimeFormat("es-AR", {
+    month: "long",
+    year: "numeric"
+  }).format(mesVisible);
+  document.getElementById("cal-titulo").textContent = nombreMes;
+
+  const diasEjercitados = new Set(
+    datos.ejercicios
+      .filter((e) => e.fecha.startsWith(prefijoMes))
+      .map((e) => e.fecha)
+  );
+
+  const grid = document.getElementById("cal-grid");
+  grid.replaceChildren();
+
+  const primerDiaSemana = (new Date(anio, mes, 1).getDay() + 6) % 7;
+  for (let i = 0; i < primerDiaSemana; i++) {
+    grid.append(document.createElement("span"));
+  }
+
+  const totalDias = new Date(anio, mes + 1, 0).getDate();
+  const hoy = hoyLocal();
+
+  for (let d = 1; d <= totalDias; d++) {
+    const fechaISO = `${prefijoMes}-${String(d).padStart(2, "0")}`;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "cal-dia";
+    btn.textContent = String(d);
+
+    if (diasEjercitados.has(fechaISO)) btn.classList.add("ejercitado");
+    if (fechaISO === hoy) btn.classList.add("hoy");
+    if (fechaISO === inputFecha.value) btn.classList.add("seleccionado");
+
+    btn.addEventListener("click", () => {
+      inputFecha.value = fechaISO;
+      render();
+    });
+
+    grid.append(btn);
+  }
+
+  const total = diasEjercitados.size;
+  document.getElementById("cal-resumen").textContent =
+    total === 1
+      ? "1 día ejercitado este mes"
+      : `${total} días ejercitados este mes`;
+}
+
+document.getElementById("cal-prev").addEventListener("click", () => {
+  mesVisible = new Date(mesVisible.getFullYear(), mesVisible.getMonth() - 1, 1);
+  renderCalendario();
+});
+
+document.getElementById("cal-next").addEventListener("click", () => {
+  mesVisible = new Date(mesVisible.getFullYear(), mesVisible.getMonth() + 1, 1);
+  renderCalendario();
+});
+
+inputFecha.addEventListener("change", () => {
+  mesVisible = new Date(
+    Number(inputFecha.value.slice(0, 4)),
+    Number(inputFecha.value.slice(5, 7)) - 1,
+    1
+  );
+  renderCalendario();
+});
 render();
 
 if ("serviceWorker" in navigator) {
