@@ -351,19 +351,88 @@ if (calNext) {
   });
 }
 
+const MENSAJES_PESO = {
+  bajar: [
+    "Gran paso: la constancia diaria se nota en los números.",
+    "Bajaste respecto al control anterior; seguí firme con tus hábitos.",
+    "Excelente trabajo, cada registro suma en la dirección que buscás.",
+    "Se nota el esfuerzo en tus comidas y entrenamientos. ¡A seguir así!",
+    "Progreso real y medido: mantené el ritmo sin apuro."
+  ],
+  subir: [
+    "Subiste frente al último pesaje: buen dato para ajustar o sostener tu plan.",
+    "Un número más alto también es información útil; seguí entrenando con foco.",
+    "El cuerpo cambia día a día por agua, glucógeno y carga. Mantené la constancia.",
+    "Buen registro: si buscás ganar masa vas por buen camino, y si no, ajustás mañana.",
+    "Lo importante es no cortar el seguimiento. Seguí sumando días cumplidos."
+  ],
+  igual: [
+    "Peso estable respecto al control anterior: señal de equilibrio y control.",
+    "Te mantuviste exacto; la estabilidad también demuestra disciplina.",
+    "Sin saltos bruscos: tu rutina viene sosteniendo una base muy pareja.",
+    "Mismo número que la última vez, excelente punto de partida para el próximo ajuste.",
+    "Constancia total: sostener el peso también es parte del progreso."
+  ]
+};
+
+function elegirAleatorio(lista) {
+  return lista[Math.floor(Math.random() * lista.length)];
+}
+
+function registrarPesoYMostrarFeedback(fecha, kg, nota) {
+  const nuevo = {
+    id: Date.now(),
+    fecha,
+    kg: Number(kg),
+    nota: String(nota || "").trim()
+  };
+  datos.pesos.push(nuevo);
+  guardarDatos();
+  render();
+
+  const ordenados = [...datos.pesos].sort(
+    (a, b) => String(a.fecha).localeCompare(String(b.fecha)) || a.id - b.id
+  );
+  const idx = ordenados.findIndex((p) => p.id === nuevo.id);
+  const anterior = idx > 0 ? ordenados[idx - 1] : null;
+
+  let diffTexto = `Primer registro: ${nuevo.kg.toFixed(1)} kg`;
+  let mensaje = elegirAleatorio(MENSAJES_PESO.igual);
+
+  if (anterior) {
+    const diff = Number((nuevo.kg - Number(anterior.kg)).toFixed(1));
+    if (diff < 0) {
+      diffTexto = `Bajaste ${Math.abs(diff).toFixed(1)} kg (anterior: ${Number(anterior.kg).toFixed(1)} kg)`;
+      mensaje = elegirAleatorio(MENSAJES_PESO.bajar);
+    } else if (diff > 0) {
+      diffTexto = `Subiste ${diff.toFixed(1)} kg (anterior: ${Number(anterior.kg).toFixed(1)} kg)`;
+      mensaje = elegirAleatorio(MENSAJES_PESO.subir);
+    } else {
+      diffTexto = `Te mantuviste en ${nuevo.kg.toFixed(1)} kg`;
+      mensaje = elegirAleatorio(MENSAJES_PESO.igual);
+    }
+  }
+
+  const modal = document.getElementById("modal-peso");
+  const vistaForm = document.getElementById("modal-vista-form");
+  const vistaFeedback = document.getElementById("modal-vista-feedback");
+  if (!modal || !vistaForm || !vistaFeedback) return;
+
+  document.getElementById("modal-diff").textContent = diffTexto;
+  document.getElementById("modal-mensaje").textContent = mensaje;
+  vistaForm.hidden = true;
+  vistaFeedback.hidden = false;
+  modal.hidden = false;
+}
+
 const formPeso = document.getElementById("form-peso");
 if (formPeso) {
   formPeso.addEventListener("submit", (e) => {
     e.preventDefault();
-    datos.pesos.push({
-      id: Date.now(),
-      fecha: inputFecha.value,
-      kg: Number(document.getElementById("peso-kg").value),
-      nota: document.getElementById("peso-nota").value.trim()
-    });
+    const kg = document.getElementById("peso-kg").value;
+    const nota = document.getElementById("peso-nota").value;
     e.target.reset();
-    guardarDatos();
-    render();
+    registrarPesoYMostrarFeedback(inputFecha.value, kg, nota);
   });
 }
 
@@ -405,6 +474,33 @@ if (formComida) {
 
 window.addEventListener("resize", renderGraficoPeso);
 render();
+
+const modalPeso = document.getElementById("modal-peso");
+if (modalPeso && document.body.dataset.page === "home") {
+  const hoy = hoyLocal();
+  const tienePesoHoy = (datos.pesos || []).some((p) => p.fecha === hoy);
+  if (!tienePesoHoy) {
+    document.getElementById("modal-vista-form").hidden = false;
+    document.getElementById("modal-vista-feedback").hidden = true;
+    modalPeso.hidden = false;
+  }
+
+  document.getElementById("modal-skip").addEventListener("click", () => {
+    modalPeso.hidden = true;
+  });
+
+  document.getElementById("modal-cerrar").addEventListener("click", () => {
+    modalPeso.hidden = true;
+  });
+
+  document.getElementById("form-peso-modal").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const kg = document.getElementById("modal-peso-kg").value;
+    const nota = document.getElementById("modal-peso-nota").value;
+    e.target.reset();
+    registrarPesoYMostrarFeedback(hoyLocal(), kg, nota);
+  });
+}
 
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
