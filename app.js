@@ -1,7 +1,7 @@
 const STORAGE_KEY = "fittracker_data_v1";
 const FECHA_KEY = "fittracker_fecha";
 const SESION_KEY = "fittracker_sesion_activa";
-const CATALOGO_KEY = "fittracker_catalogo_v3";
+const CATALOGO_KEY = "fittracker_catalogo_v4";
 const DATASET_BASE = "./";
 const CATALOGO_URL = "./exercises.json";
 const MAX_SESION_MS = 4 * 60 * 60 * 1000;
@@ -42,6 +42,7 @@ function normalizarEjercicioDataset(item) {
     id: String(item.id || "").trim(),
     nombre: String(item.name || "").trim(),
     categoria: String(item.category || item.body_part || "").trim(),
+    equipo: String(item.equipment || "").trim(),
     instruccionesEs: String(item.instructions?.es || "").trim(),
     imagen: relImg ? `${DATASET_BASE}${relImg}` : "",
     gif: relGif ? `${DATASET_BASE}${relGif}` : ""
@@ -78,14 +79,14 @@ function mostrarInstruccionesEjercicio(el, texto) {
   el.hidden = false;
 }
 
-function poblarDesplegableEjercicios(selectId, categoria, previewId, instId) {
+function poblarDesplegableEjercicios(selectId, categoria, equipo, previewId, instId) {
   const select = document.getElementById(selectId);
   const preview = document.getElementById(previewId);
   const inst = document.getElementById(instId);
   if (!select) return;
 
   const filtrados = catalogo
-    .filter((e) => !categoria || e.categoria === categoria)
+    .filter((e) => (!categoria || e.categoria === categoria) && (!equipo || e.equipo === equipo))
     .sort((a, b) => a.nombre.localeCompare(b.nombre) || a.id.localeCompare(b.id));
 
   select.replaceChildren();
@@ -125,8 +126,25 @@ function inicializarSelectoresCatalogo() {
     });
   });
 
-  poblarDesplegableEjercicios("grp-ej-select", "", "grp-ej-preview", "grp-ej-instrucciones");
-  poblarDesplegableEjercicios("ej-select", "", "ej-preview", "ej-instrucciones");
+  const equipos = [...new Set(catalogo.map((e) => e.equipo).filter(Boolean))].sort();
+  ["grp-equipment", "ej-equipment"].forEach((eqId) => {
+    const selEq = document.getElementById(eqId);
+    if (!selEq) return;
+    selEq.replaceChildren();
+    const todos = document.createElement("option");
+    todos.value = "";
+    todos.textContent = "Todo el equipamiento";
+    selEq.append(todos);
+    equipos.forEach((eq) => {
+      const opt = document.createElement("option");
+      opt.value = eq;
+      opt.textContent = eq;
+      selEq.append(opt);
+    });
+  });
+
+  poblarDesplegableEjercicios("grp-ej-select", "", "", "grp-ej-preview", "grp-ej-instrucciones");
+  poblarDesplegableEjercicios("ej-select", "", "", "ej-preview", "ej-instrucciones");
 }
 
 async function cargarCatalogo() {
@@ -388,10 +406,11 @@ function renderBorradorGrupo() {
   if (!ul) return;
   ul.replaceChildren();
   borradorGrupo.forEach((ej, idx) => {
+    const detalle = [ej.categoria, ej.equipo].filter(Boolean).join(" · ") || "Catálogo";
     ul.append(
       crearItem(
         ej.nombre,
-        ej.categoria || "Catálogo",
+        detalle,
         () => {
           borradorGrupo.splice(idx, 1);
           renderBorradorGrupo();
@@ -788,18 +807,32 @@ if (calNext) {
 }
 
 const grpCat = document.getElementById("grp-categoria");
-if (grpCat) {
-  grpCat.addEventListener("change", () => {
-    poblarDesplegableEjercicios("grp-ej-select", grpCat.value, "grp-ej-preview", "grp-ej-instrucciones");
-  });
+const grpEq = document.getElementById("grp-equipment");
+function actualizarComboGrupo() {
+  poblarDesplegableEjercicios(
+    "grp-ej-select",
+    grpCat ? grpCat.value : "",
+    grpEq ? grpEq.value : "",
+    "grp-ej-preview",
+    "grp-ej-instrucciones"
+  );
 }
+if (grpCat) grpCat.addEventListener("change", actualizarComboGrupo);
+if (grpEq) grpEq.addEventListener("change", actualizarComboGrupo);
 
 const ejCat = document.getElementById("ej-categoria");
-if (ejCat) {
-  ejCat.addEventListener("change", () => {
-    poblarDesplegableEjercicios("ej-select", ejCat.value, "ej-preview", "ej-instrucciones");
-  });
+const ejEq = document.getElementById("ej-equipment");
+function actualizarComboEjercicio() {
+  poblarDesplegableEjercicios(
+    "ej-select",
+    ejCat ? ejCat.value : "",
+    ejEq ? ejEq.value : "",
+    "ej-preview",
+    "ej-instrucciones"
+  );
 }
+if (ejCat) ejCat.addEventListener("change", actualizarComboEjercicio);
+if (ejEq) ejEq.addEventListener("change", actualizarComboEjercicio);
 
 const grpSelect = document.getElementById("grp-ej-select");
 if (grpSelect) {
@@ -835,6 +868,7 @@ if (btnAddEjGrupo) {
       datasetId: ej.id,
       nombre: ej.nombre,
       categoria: ej.categoria,
+      equipo: ej.equipo,
       instruccionesEs: ej.instruccionesEs,
       imagen: ej.imagen,
       gif: ej.gif
@@ -858,6 +892,7 @@ if (formGrupo) {
         datasetId: pendiente.id,
         nombre: pendiente.nombre,
         categoria: pendiente.categoria,
+        equipo: pendiente.equipo,
         instruccionesEs: pendiente.instruccionesEs,
         imagen: pendiente.imagen,
         gif: pendiente.gif
@@ -871,8 +906,7 @@ if (formGrupo) {
     });
     borradorGrupo = [];
     e.target.reset();
-    mostrarMediaEjercicio(document.getElementById("grp-ej-preview"), null);
-    mostrarInstruccionesEjercicio(document.getElementById("grp-ej-instrucciones"), "");
+    actualizarComboGrupo();
     guardarDatos();
     render();
   });
@@ -1099,3 +1133,4 @@ if ("serviceWorker" in navigator) {
     });
   });
 }
+
