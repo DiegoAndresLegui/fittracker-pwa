@@ -1,9 +1,10 @@
-const CACHE_NAME = "fittracker-v7.2.1";
+const CACHE_NAME = "fittracker-v7.2.3";
 const ASSETS = [
   "./",
   "./index.html",
   "./comidas.html",
   "./ejercicios.html",
+  "./entrenar.html",
   "./style.css",
   "./app.js",
   "./manifest.json",
