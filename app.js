@@ -1,17 +1,10 @@
 const STORAGE_KEY = "fittracker_data_v1";
 const FECHA_KEY = "fittracker_fecha";
 const SESION_KEY = "fittracker_sesion_activa";
-const CATALOGO_KEY = "fittracker_catalogo_v2";
-const DATASET_BASE = [
-  "https:/",
-  "raw" + ".githubusercontent.com",
-  "Alejor-Dev",
-  "ejercicios-dataset",
-  "main",
-  ""
-].join("/");
+const CATALOGO_KEY = "fittracker_catalogo_v3";
+const DATASET_BASE = "./";
+const CATALOGO_URL = "./exercises.json";
 const MAX_SESION_MS = 4 * 60 * 60 * 1000;
-let catalogoCache = null;
 
 function cargarDatos() {
   try {
@@ -41,24 +34,7 @@ function guardarDatos() {
     return false;
   }
 }
-async function cargarCatalogoEjercicios() {
-  if (catalogoCache) return catalogoCache;
-  const res = await fetch(`${DATASET_BASE}data/exercises.json`);
-  const lista = await res.json();
 
-  catalogoCache = lista.map((item) => ({
-    id: String(item.id || "").trim(),
-    nombre: String(item.name || "").trim(),
-    categoria: String(item.category || "").trim(),
-    equipo: String(item.equipment || "").trim(),
-    objetivo: String(item.target || "").trim(),
-    instruccionesEs: String(item.instructions?.es || "").trim(),
-    imagen: `${DATASET_BASE}${String(item.image || "").trim()}`,
-    gif: `${DATASET_BASE}${String(item.gif_url || "").trim()}`
-  }));
-
-  return catalogoCache;
-}
 function normalizarEjercicioDataset(item) {
   const relImg = String(item.image || "").trim().replace(/^\/+/, "");
   const relGif = String(item.gif_url || "").trim().replace(/^\/+/, "");
@@ -80,7 +56,7 @@ function mostrarMediaEjercicio(imgEl, ej) {
     return;
   }
   imgEl.onerror = () => {
-    if (ej.imagen && imgEl.src !== ej.imagen) {
+    if (ej.imagen && imgEl.getAttribute("src") !== ej.imagen) {
       imgEl.src = ej.imagen;
     } else {
       imgEl.hidden = true;
@@ -110,7 +86,7 @@ function poblarDesplegableEjercicios(selectId, categoria, previewId, instId) {
 
   const filtrados = catalogo
     .filter((e) => !categoria || e.categoria === categoria)
-    .sort((a, b) => a.nombre.localeCompare(b.nombre));
+    .sort((a, b) => a.nombre.localeCompare(b.nombre) || a.id.localeCompare(b.id));
 
   select.replaceChildren();
   const placeholder = document.createElement("option");
@@ -159,7 +135,7 @@ async function cargarCatalogo() {
   if (!necesitaCatalogo) return;
 
   try {
-    const res = await fetch(`${DATASET_BASE}data/exercises.json`);
+    const res = await fetch(CATALOGO_URL);
     if (!res.ok) throw new Error("HTTP " + res.status);
     const lista = await res.json();
     catalogo = lista.map(normalizarEjercicioDataset).filter((e) => e.id && e.nombre);
@@ -1123,4 +1099,3 @@ if ("serviceWorker" in navigator) {
     });
   });
 }
-
