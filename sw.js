@@ -1,4 +1,4 @@
-const CACHE_NAME = "fittracker-v7.2.3";
+const CACHE_NAME = "fittracker-v7.2.4";
 const ASSETS = [
   "./",
   "./index.html",
@@ -40,5 +40,16 @@ self.addEventListener("fetch", (event) => {
         return response;
       })
       .catch(() => caches.match(event.request))
+  );
+});
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(
+    clients.matchAll({ type: "window", includeUncontrolled: true }).then((lista) => {
+      for (const cliente of lista) {
+        if ("focus" in cliente) return cliente.focus();
+      }
+      return clients.openWindow("./entrenar.html");
+    })
   );
 });
