@@ -468,3 +468,127 @@ input[type="file"]::file-selector-button {
 .ej-instrucciones[hidden] {
   display: none;
 }
+.reloj-badge {
+  font-size: 1rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--gold-light);
+  padding: 0.4rem 0.65rem;
+  border-radius: 10px;
+  border: 1px solid var(--gold-border);
+  background: var(--surface-alt);
+}
+
+.descanso-card {
+  border-color: var(--gold);
+  background: var(--gold-tint);
+}
+
+.descanso-card[hidden] {
+  display: none;
+}
+
+.descanso-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.descanso-tiempo {
+  display: block;
+  font-size: 1.55rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--gold-light);
+}
+
+.tarjetas-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.tarjeta-pill {
+  width: auto;
+  min-width: 44px;
+  height: 40px;
+  padding: 0 0.75rem;
+  border-radius: 10px;
+  border: 1px solid var(--gold-border);
+  background: var(--surface);
+  color: var(--white);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tarjeta-pill.completa {
+  border-color: var(--gold);
+  background: var(--gold-tint);
+  color: var(--gold-light);
+}
+
+.tarjeta-pill.activa {
+  background: linear-gradient(135deg, var(--gold-light), var(--gold));
+  color: var(--bg);
+  border-color: transparent;
+}
+
+.tarjeta-ej {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.tarjeta-ej[hidden] {
+  display: none;
+}
+
+.series-editor {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.serie-fila {
+  display: grid;
+  grid-template-columns: auto 1fr 1fr auto auto;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: 10px;
+  background: var(--surface-alt);
+  border: 1px solid rgba(212, 175, 55, 0.22);
+}
+
+.serie-fila.hecha {
+  border-color: var(--gold);
+  background: var(--gold-tint);
+}
+
+.serie-tag {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--gold-light);
+  white-space: nowrap;
+}
+
+.serie-fila input {
+  padding: 0.5rem 0.55rem;
+  font-size: 0.9rem;
+}
+
+.btn-serie-ok {
+  width: auto;
+  padding: 0.45rem 0.6rem;
+  font-size: 0.82rem;
+  font-weight: 800;
+  border-radius: 8px;
+  border: 1px solid var(--gold);
+  background: transparent;
+  color: var(--gold-light);
+  cursor: pointer;
+}
+
+.serie-fila.hecha .btn-serie-ok {
+  background: linear-gradient(135deg, var(--gold-light), var(--gold));
+  color: var(--bg);
+  border-color: transparent;
+}
