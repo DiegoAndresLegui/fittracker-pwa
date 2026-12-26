@@ -1,0 +1,74 @@
+.cal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+.cal-titulo {
+  margin: 0;
+  font-size: 1rem;
+  text-transform: capitalize;
+}
+.cal-nav {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid #334155;
+  border-radius: 10px;
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+.cal-weekdays,
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.35rem;
+  text-align: center;
+}
+.cal-weekdays {
+  margin-bottom: 0.35rem;
+  color: #94a3b8;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.cal-dia {
+  position: relative;
+  height: 38px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: #0f172a;
+  color: #cbd5e1;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+.cal-dia.ejercitado {
+  background: rgba(34, 197, 94, 0.22);
+  border-color: #22c55e;
+  color: #dcfce7;
+  font-weight: 700;
+}
+.cal-dia.ejercitado::after {
+  content: "";
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: #22c55e;
+}
+.cal-dia.hoy {
+  border-color: #38bdf8;
+}
+.cal-dia.seleccionado {
+  outline: 2px solid #38bdf8;
+  outline-offset: 1px;
+}
+.cal-resumen {
+  margin-top: 0.75rem;
+  text-align: center;
+}
