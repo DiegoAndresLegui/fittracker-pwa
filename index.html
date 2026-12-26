@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0f172a" />
+  <meta name="theme-color" content="#09090b" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>FitTracker</title>
+  <title>FitTracker · Progreso</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="apple-touch-icon" href="icons/icon-192.png" />
   <link rel="stylesheet" href="style.css" />
 </head>
-<body>
+<body data-page="home">
   <header class="topbar">
     <div>
       <h1>FitTracker</h1>
@@ -21,105 +21,63 @@
   </header>
 
   <main class="container">
-    <section id="tab-progreso" class="panel active">
-      <div class="stats">
-        <article class="stat">
-          <span class="muted">Calorías del día</span>
-          <strong id="res-kcal">0 kcal</strong>
-        </article>
-        <article class="stat">
-          <span class="muted">Proteína del día</span>
-          <strong id="res-prot">0 g</strong>
-        </article>
-        <article class="stat">
-          <span class="muted">Series registradas</span>
-          <strong id="res-series">0</strong>
-        </article>
-        <article class="stat">
-          <span class="muted">Último peso</span>
-          <strong id="res-peso">—</strong>
-        </article>
+    <div class="stats">
+      <article class="stat">
+        <span class="label">Calorías del día</span>
+        <strong id="res-kcal">0 kcal</strong>
+      </article>
+      <article class="stat">
+        <span class="label">Proteína del día</span>
+        <strong id="res-prot">0 g</strong>
+      </article>
+      <article class="stat">
+        <span class="label">Series del día</span>
+        <strong id="res-series">0</strong>
+      </article>
+      <article class="stat">
+        <span class="label">Último peso</span>
+        <strong id="res-peso">—</strong>
+      </article>
+    </div>
+
+    <div class="card">
+      <div class="cal-head">
+        <button type="button" id="cal-prev" class="cal-nav" aria-label="Mes anterior">‹</button>
+        <h2 id="cal-titulo" class="cal-titulo">Mes</h2>
+        <button type="button" id="cal-next" class="cal-nav" aria-label="Mes siguiente">›</button>
       </div>
-      <div class="card">
-        <div class="cal-head">
-          <button type="button" id="cal-prev" class="cal-nav" aria-label="Mes anterior">‹</button>
-          <h2 id="cal-titulo" class="cal-titulo">Mes</h2>
-          <button type="button" id="cal-next" class="cal-nav" aria-label="Mes siguiente">›</button>
-        </div>
-        <div class="cal-weekdays" aria-hidden="true">
-          <span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span>
-        </div>
-        <div id="cal-grid" class="cal-grid"></div>
-        <p id="cal-resumen" class="muted cal-resumen">0 días ejercitados este mes</p>
+      <div class="cal-weekdays" aria-hidden="true">
+        <span>L</span><span>M</span><span>M</span><span>J</span><span>V</span><span>S</span><span>D</span>
       </div>
-            <div class="card">
-        <div class="chart-head">
-          <h2>Evolución de peso</h2>
-          <span id="peso-delta" class="muted">Sin variación aún</span>
-        </div>
-        <canvas id="grafico-peso" class="grafico-peso" aria-label="Gráfico de evolución de peso"></canvas>
+      <div id="cal-grid" class="cal-grid"></div>
+      <p id="cal-resumen" class="muted cal-resumen">0 días ejercitados este mes</p>
+    </div>
+
+    <div class="card">
+      <div class="chart-head">
+        <h2>Evolución de peso</h2>
+        <span id="peso-delta" class="muted">Sin registros</span>
       </div>
+      <canvas id="grafico-peso" class="grafico-peso" width="320" height="170" aria-label="Gráfico de evolución de peso"></canvas>
+    </div>
 
+    <form id="form-peso" class="card form-grid">
+      <h2>Registrar peso corporal</h2>
+      <input id="peso-kg" type="number" step="0.1" min="20" max="300" placeholder="Peso en kg (ej: 78.5)" required />
+      <input id="peso-nota" type="text" placeholder="Nota opcional (ej: en ayunas)" />
+      <button type="submit">Guardar peso</button>
+    </form>
 
-      <form id="form-peso" class="card form-grid">
-        <h2>Registrar peso corporal</h2>
-        <input id="peso-kg" type="number" step="0.1" min="20" max="300" placeholder="Peso en kg (ej: 78.5)" required />
-        <input id="peso-nota" type="text" placeholder="Nota opcional (ej: en ayunas)" />
-        <button type="submit">Guardar peso</button>
-      </form>
-
-      <div class="card">
-        <h2>Historial de peso</h2>
-        <ul id="lista-peso" class="lista"></ul>
-      </div>
-    </section>
-
-    <section id="tab-ejercicio" class="panel">
-      <form id="form-ejercicio" class="card form-grid">
-        <h2>Agregar ejercicio</h2>
-        <input id="ej-nombre" type="text" placeholder="Ejercicio (ej: Press banca)" required />
-        <div class="row-3">
-          <input id="ej-series" type="number" min="1" max="50" placeholder="Series" required />
-          <input id="ej-reps" type="number" min="1" max="200" placeholder="Reps" required />
-          <input id="ej-peso" type="number" step="0.5" min="0" max="500" placeholder="kg" required />
-        </div>
-        <button type="submit">Guardar ejercicio</button>
-      </form>
-
-      <div class="card">
-        <h2>Entrenamiento de la fecha</h2>
-        <ul id="lista-ejercicios" class="lista"></ul>
-      </div>
-    </section>
-
-    <section id="tab-comidas" class="panel">
-      <form id="form-comida" class="card form-grid">
-        <h2>Agregar comida</h2>
-        <select id="com-momento">
-          <option value="Desayuno">Desayuno</option>
-          <option value="Almuerzo">Almuerzo</option>
-          <option value="Merienda">Merienda</option>
-          <option value="Cena">Cena</option>
-        </select>
-        <input id="com-nombre" type="text" placeholder="Comida (ej: Pollo con arroz)" required />
-        <div class="row-2">
-          <input id="com-kcal" type="number" min="0" max="5000" placeholder="Calorías (kcal)" required />
-          <input id="com-prot" type="number" step="0.5" min="0" max="300" placeholder="Proteína (g)" required />
-        </div>
-        <button type="submit">Guardar comida</button>
-      </form>
-
-      <div class="card">
-        <h2>Comidas de la fecha</h2>
-        <ul id="lista-comidas" class="lista"></ul>
-      </div>
-    </section>
+    <div class="card">
+      <h2>Historial de peso</h2>
+      <ul id="lista-peso" class="lista"></ul>
+    </div>
   </main>
 
-  <nav class="tabbar" aria-label="Secciones">
-    <button type="button" class="tab active" data-tab="progreso">Progreso</button>
-    <button type="button" class="tab" data-tab="ejercicio">Ejercicio</button>
-    <button type="button" class="tab" data-tab="comidas">Comidas</button>
+  <nav class="tabbar" aria-label="Páginas">
+    <a class="tab active" href="./index.html">Progreso</a>
+    <a class="tab" href="./comidas.html">Comidas</a>
+    <a class="tab" href="./ejercicios.html">Ejercicios</a>
   </nav>
 
   <script src="app.js"></script>
