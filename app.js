@@ -475,9 +475,11 @@ function actualizarRelojesEntrenar() {
       tiempoEl.textContent = formatearMinSeg(restante);
     } else {
       banner.hidden = true;
-      if (sesion.descansoFinMs) {
+     if (sesion.descansoFinMs) {
+        const ejActual = sesion.tarjetas?.[sesion.indice || 0]?.nombre || "";
         sesion.descansoFinMs = null;
         guardarSesionActiva(sesion);
+        notificarFinDescanso(ejActual);
       }
     }
   }
@@ -612,6 +614,7 @@ function renderPaginaEntrenar() {
           reps: repsNum,
           peso: kgNum
         });
+        pedirPermisoNotificacion();
         act.descansoFinMs = Date.now() + DESCANSO_BASE_MS;
         guardarDatos();
       } else {
