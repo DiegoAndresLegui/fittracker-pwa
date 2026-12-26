@@ -42,12 +42,14 @@
 
       <div id="sesion-ej-box" class="sesion-ej-box">
         <strong id="sesion-ej-nombre" class="sesion-ej-nombre">—</strong>
-        <div class="row-3">
-          <input id="ses-series" type="number" min="1" max="50" placeholder="Series" />
+        <img id="sesion-ej-media" class="ej-preview" alt="Demostración del ejercicio" hidden />
+        <p id="sesion-serie-actual" class="muted sesion-meta">Serie 1</p>
+        <div class="row-2">
           <input id="ses-reps" type="number" min="1" max="200" placeholder="Reps" />
           <input id="ses-peso" type="number" step="0.5" min="0" max="500" placeholder="kg" />
         </div>
-        <button type="button" id="btn-completar-ej" class="btn-gold">Completar y siguiente</button>
+        <button type="button" id="btn-guardar-serie" class="btn-gold">Guardar serie</button>
+        <button type="button" id="btn-siguiente-ej" class="btn-ghost">Siguiente ejercicio</button>
       </div>
 
       <button type="button" id="btn-finalizar-sesion" class="btn-ghost">Finalizar entrenamiento</button>
@@ -61,26 +63,32 @@
     <form id="form-grupo" class="card form-grid">
       <h2>Crear grupo de ejercicios</h2>
       <input id="grupo-nombre" type="text" placeholder="Nombre (ej: Tren superior)" required />
-      <div class="row-4">
-        <input id="grp-ej-nombre" type="text" placeholder="Ejercicio" />
-        <input id="grp-ej-series" type="number" min="1" max="50" placeholder="Ser." />
-        <input id="grp-ej-reps" type="number" min="1" max="200" placeholder="Reps" />
-        <input id="grp-ej-peso" type="number" step="0.5" min="0" max="500" placeholder="kg" />
-      </div>
+      <select id="grp-categoria" aria-label="Filtrar parte del cuerpo">
+        <option value="">Todas las zonas</option>
+      </select>
+      <select id="grp-ej-select" aria-label="Elegir ejercicio del catálogo">
+        <option value="">Cargando catálogo...</option>
+      </select>
+      <img id="grp-ej-preview" class="ej-preview" alt="Vista previa del ejercicio" hidden />
       <button type="button" id="btn-add-ej-grupo" class="btn-ghost">+ Sumar ejercicio al grupo</button>
       <ul id="lista-borrador-grupo" class="lista"></ul>
       <button type="submit">Guardar grupo</button>
     </form>
 
     <form id="form-ejercicio" class="card form-grid">
-      <h2>Agregar ejercicio suelto</h2>
-      <input id="ej-nombre" type="text" placeholder="Ejercicio (ej: Press banca)" required />
-      <div class="row-3">
-        <input id="ej-series" type="number" min="1" max="50" placeholder="Series" required />
+      <h2>Registrar 1 serie suelta</h2>
+      <select id="ej-categoria" aria-label="Filtrar parte del cuerpo">
+        <option value="">Todas las zonas</option>
+      </select>
+      <select id="ej-select" aria-label="Elegir ejercicio del catálogo" required>
+        <option value="">Cargando catálogo...</option>
+      </select>
+      <img id="ej-preview" class="ej-preview" alt="Vista previa del ejercicio" hidden />
+      <div class="row-2">
         <input id="ej-reps" type="number" min="1" max="200" placeholder="Reps" required />
         <input id="ej-peso" type="number" step="0.5" min="0" max="500" placeholder="kg" required />
       </div>
-      <button type="submit">Guardar ejercicio</button>
+      <button type="submit">Guardar serie</button>
     </form>
 
     <div class="card">
@@ -89,7 +97,7 @@
     </div>
 
     <div class="card">
-      <h2>Entrenamiento de la fecha</h2>
+      <h2>Series registradas en la fecha</h2>
       <ul id="lista-ejercicios" class="lista"></ul>
     </div>
   </main>
