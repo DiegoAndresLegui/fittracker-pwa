@@ -971,7 +971,7 @@ function renderPaginaEntrenar() {
       renderPaginaEntrenar();
     });
 
-    fila.append(tag, inputKg, badge1RM, inputReps, btnOk, btnDel);
+    fila.append(tag, inputKg, inputReps, badge1RM, btnOk, btnDel);
     listaSeries.append(fila);
   });
 
