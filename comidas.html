@@ -58,6 +58,14 @@
         <option value="Merienda">Merienda</option>
         <option value="Cena">Cena</option>
       </select>
+            <div class="row-2">
+        <input id="off-query" type="search" placeholder="Buscar producto o código de barras" />
+        <button type="button" id="btn-off-buscar" class="btn-ghost">Buscar</button>
+      </div>
+      <select id="off-resultados" aria-label="Elegir producto de Open Food Facts" hidden>
+        <option value="">Elegí un producto</option>
+      </select>
+      <input id="com-gramos" type="number" min="1" max="3000" step="1" placeholder="Cantidad en gramos (o ml)" />
       <input id="com-nombre" type="text" placeholder="Comida (ej: Pollo con arroz)" required />
       <div class="row-2">
         <input id="com-kcal" type="number" min="0" max="5000" placeholder="Calorías (kcal)" required />
