@@ -90,6 +90,9 @@ let datos = cargarDatos();
 let catalogo = [];
 
 function guardarDatos() {
+  if (typeof window.notificarCambioDatosCloud === "function") {
+    window.notificarCambioDatosCloud();
+  }
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(datos));
     return true;
