@@ -816,8 +816,8 @@ function renderPaginaEntrenar() {
   if (card) card.hidden = false;
 
   document.getElementById("ent-grupo-titulo").textContent = sesion.grupoNombre;
-  document.getElementById("ent-hora-inicio").textContent =
-    `Inicio: ${formatearHora(sesion.inicioMs)} · Máximo 04:00:00`;
+ document.getElementById("ent-hora-inicio").textContent =
+  `Inicio: ${formatearHora(sesion.inicioMs)}`;
 
   const indice = Math.max(0, Math.min(sesion.tarjetas.length - 1, sesion.indice || 0));
   sesion.indice = indice;
@@ -1438,7 +1438,7 @@ function render() {
       listaSes.append(crearItem("Sin sesiones hoy", "Iniciá un grupo para cronometrar"));
     } else {
       sesDia.forEach((s) => {
-        const tope = s.topeAlcanzado ? " (tope 4 h)" : "";
+        const tope = s.topeAlcanzado ? "" : "";
         listaSes.append(
           crearItem(
             s.grupo,
