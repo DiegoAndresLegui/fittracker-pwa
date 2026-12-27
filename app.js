@@ -1844,18 +1844,69 @@ async function fetchJsonConTimeout(url, timeoutMs = 8000) {
 }
 
 const RESPALDO_BASICOS_OFF = [
-  { id: "bas-arroz-cocido", nombre: "Arroz blanco cocido", kcal100: 130, prot100: 2.7 },
-  { id: "bas-arroz-crudo", nombre: "Arroz blanco crudo", kcal100: 360, prot100: 7.0 },
-  { id: "bas-pollo", nombre: "Pechuga de pollo cocida", kcal100: 165, prot100: 31.0 },
-  { id: "bas-carne", nombre: "Carne vacuna magra cocida", kcal100: 195, prot100: 29.0 },
-  { id: "bas-huevo", nombre: "Huevo entero", kcal100: 143, prot100: 12.6 },
+  { id: "bas-pollo-pechuga", nombre: "Pechuga de pollo cocida", kcal100: 165, prot100: 31.0 },
+  { id: "bas-pollo-pata", nombre: "Pata y muslo de pollo sin piel cocido", kcal100: 177, prot100: 24.0 },
+  { id: "bas-carne-nalga", nombre: "Nalga / bola de lomo cocida", kcal100: 195, prot100: 29.0 },
+  { id: "bas-carne-peceto", nombre: "Peceto cocido", kcal100: 180, prot100: 30.0 },
+  { id: "bas-carne-lomo", nombre: "Bife de lomo / cuadril magro cocido", kcal100: 205, prot100: 28.5 },
+  { id: "bas-carne-picada", nombre: "Carne picada especial cocida", kcal100: 215, prot100: 26.0 },
+  { id: "bas-asado-vacio", nombre: "Vacío / asado de tira cocido", kcal100: 290, prot100: 24.5 },
+  { id: "bas-cerdo-carre", nombre: "Carré / solomillo de cerdo cocido", kcal100: 190, prot100: 27.5 },
+  { id: "bas-merluza", nombre: "Filet de merluza cocido", kcal100: 115, prot100: 23.0 },
   { id: "bas-atun", nombre: "Atún al natural escurrido", kcal100: 116, prot100: 25.5 },
+  { id: "bas-huevo", nombre: "Huevo entero cocido", kcal100: 143, prot100: 12.6 },
+  { id: "bas-clara", nombre: "Clara de huevo", kcal100: 52, prot100: 10.9 },
+  { id: "bas-arroz-cocido", nombre: "Arroz blanco cocido", kcal100: 130, prot100: 2.7 },
+  { id: "bas-arroz-integral", nombre: "Arroz integral cocido", kcal100: 123, prot100: 2.7 },
+  { id: "bas-arroz-crudo", nombre: "Arroz blanco crudo", kcal100: 360, prot100: 7.0 },
+  { id: "bas-fideos-cocidos", nombre: "Fideos secos cocidos", kcal100: 158, prot100: 5.8 },
+  { id: "bas-polenta-cocida", nombre: "Polenta cocida en agua", kcal100: 70, prot100: 1.6 },
   { id: "bas-avena", nombre: "Avena arrollada seca", kcal100: 389, prot100: 16.9 },
+  { id: "bas-lentejas", nombre: "Lentejas cocidas", kcal100: 116, prot100: 9.0 },
+  { id: "bas-garbanzos", nombre: "Garbanzos cocidos", kcal100: 164, prot100: 8.9 },
+  { id: "bas-porotos", nombre: "Porotos negros / alubias cocidos", kcal100: 132, prot100: 8.9 },
   { id: "bas-papa", nombre: "Papa hervida", kcal100: 87, prot100: 1.9 },
-  { id: "bas-pan", nombre: "Pan lactal", kcal100: 265, prot100: 8.5 },
-  { id: "bas-leche", nombre: "Leche descremada", kcal100: 35, prot100: 3.4 },
-  { id: "bas-banana", nombre: "Banana", kcal100: 89, prot100: 1.1 }
+  { id: "bas-batata", nombre: "Batata cocida / al horno", kcal100: 90, prot100: 2.0 },
+  { id: "bas-mandioca", nombre: "Mandioca hervida", kcal100: 160, prot100: 1.4 },
+  { id: "bas-zapallo", nombre: "Zapallo anco / calabaza cocida", kcal100: 40, prot100: 1.0 },
+  { id: "bas-tomate", nombre: "Tomate redondo / perita crudo", kcal100: 18, prot100: 0.9 },
+  { id: "bas-lechuga", nombre: "Lechuga cruda", kcal100: 15, prot100: 1.4 },
+  { id: "bas-cebolla", nombre: "Cebolla cruda", kcal100: 40, prot100: 1.1 },
+  { id: "bas-morron", nombre: "Morrón rojo / verde crudo", kcal100: 26, prot100: 1.0 },
+  { id: "bas-zanahoria", nombre: "Zanahoria cruda", kcal100: 41, prot100: 0.9 },
+  { id: "bas-brocoli", nombre: "Brócoli hervido / al vapor", kcal100: 35, prot100: 2.4 },
+  { id: "bas-espinaca", nombre: "Espinaca / acelga cocida", kcal100: 23, prot100: 3.0 },
+  { id: "bas-zapallito", nombre: "Zapallito verde / zucchini cocido", kcal100: 17, prot100: 1.2 },
+  { id: "bas-berenjena", nombre: "Berenjena cocida", kcal100: 35, prot100: 0.8 },
+  { id: "bas-palta", nombre: "Palta", kcal100: 160, prot100: 2.0 },
+  { id: "bas-banana", nombre: "Banana", kcal100: 89, prot100: 1.1 },
+  { id: "bas-manzana", nombre: "Manzana", kcal100: 52, prot100: 0.3 },
+  { id: "bas-naranja", nombre: "Naranja", kcal100: 47, prot100: 0.9 },
+  { id: "bas-mandarina", nombre: "Mandarina", kcal100: 53, prot100: 0.8 },
+  { id: "bas-pera", nombre: "Pera", kcal100: 57, prot100: 0.4 },
+  { id: "bas-frutilla", nombre: "Frutilla", kcal100: 32, prot100: 0.7 },
+  { id: "bas-durazno", nombre: "Durazno", kcal100: 39, prot100: 0.9 },
+  { id: "bas-sandia", nombre: "Sandía", kcal100: 30, prot100: 0.6 },
+  { id: "bas-melon", nombre: "Melón", kcal100: 34, prot100: 0.8 },
+  { id: "bas-uva", nombre: "Uva", kcal100: 69, prot100: 0.7 },
+  { id: "bas-pan-frances", nombre: "Pan francés / miñón", kcal100: 270, prot100: 9.0 },
+  { id: "bas-pan-lactal", nombre: "Pan lactal / integral", kcal100: 265, prot100: 8.5 },
+  { id: "bas-leche-desc", nombre: "Leche descremada", kcal100: 35, prot100: 3.4 },
+  { id: "bas-leche-ent", nombre: "Leche entera", kcal100: 61, prot100: 3.2 },
+  { id: "bas-yogur-desc", nombre: "Yogur descremado natural", kcal100: 45, prot100: 4.3 },
+  { id: "bas-yogur-griego", nombre: "Yogur griego natural sin azúcar", kcal100: 97, prot100: 9.0 },
+  { id: "bas-queso-cremoso", nombre: "Queso cremoso / port salut light", kcal100: 210, prot100: 24.0 },
+  { id: "bas-ricota", nombre: "Ricota magra", kcal100: 138, prot100: 11.4 },
+  { id: "bas-whey", nombre: "Proteína whey en polvo", kcal100: 400, prot100: 80.0 },
+  { id: "bas-aceite-oliva", nombre: "Aceite de oliva / girasol", kcal100: 884, prot100: 0.0 }
 ];
+
+function normalizarTextoBusqueda(txt) {
+  return String(txt || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
 
 async function buscarEnOpenFoodFacts(termino) {
   const limpio = String(termino || "").trim();
@@ -1869,11 +1920,16 @@ async function buscarEnOpenFoodFacts(termino) {
   sel.replaceChildren();
   const cargando = document.createElement("option");
   cargando.value = "";
-  cargando.textContent = "Consultando Open Food Facts...";
+  cargando.textContent = "Buscando alimentos...";
   sel.append(cargando);
 
   try {
     const esCodigo = /^\d{8,14}$/.test(limpio);
+    const qNorm = normalizarTextoBusqueda(limpio);
+    const basicosCoincidentes = esCodigo
+      ? []
+      : RESPALDO_BASICOS_OFF.filter((b) => normalizarTextoBusqueda(b.nombre).includes(qNorm));
+
     const fields = "code,product_name,product_name_es,brands,nutriments";
     const proto = "https:" + "/" + "/";
     const domSearch = "search." + "openfoodfacts" + ".org";
@@ -1909,16 +1965,14 @@ async function buscarEnOpenFoodFacts(termino) {
       }
     }
 
-    resultadosOFF = crudos
+    const remotos = crudos
       .map(extraerMacrosOFF)
       .filter((p) => p.nombre && (p.kcal100 > 0 || p.prot100 > 0));
 
-    if (!resultadosOFF.length && !esCodigo) {
-      const qNorm = limpio.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-      resultadosOFF = RESPALDO_BASICOS_OFF.filter((b) =>
-        b.nombre.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(qNorm)
-      );
-    }
+    const idsVistos = new Set(basicosCoincidentes.map((b) => b.id));
+    const remotosSinDuplicar = remotos.filter((r) => !idsVistos.has(r.id));
+
+    resultadosOFF = [...basicosCoincidentes, ...remotosSinDuplicar];
 
     sel.replaceChildren();
     if (!resultadosOFF.length) {
@@ -1934,7 +1988,14 @@ async function buscarEnOpenFoodFacts(termino) {
     optInicial.textContent = "Elegí un producto (" + resultadosOFF.length + ")";
     sel.append(optInicial);
 
-    resultadosOFF.forEach((p) => {
+    basicosCoincidentes.forEach((p) => {
+      const opt = document.createElement("option");
+      opt.value = p.id;
+      opt.textContent = "★ " + p.nombre + " · " + p.kcal100 + " kcal · " + p.prot100 + " g prot / 100 g";
+      sel.append(opt);
+    });
+
+    remotosSinDuplicar.forEach((p) => {
       const opt = document.createElement("option");
       opt.value = p.id;
       opt.textContent = p.nombre + " · " + p.kcal100 + " kcal · " + p.prot100 + " g prot / 100 g";
@@ -1952,7 +2013,6 @@ async function buscarEnOpenFoodFacts(termino) {
     btn.textContent = "Buscar";
   }
 }
-
 
 (function iniciarBuscadorOFF() {
   const input = document.getElementById("off-query");
