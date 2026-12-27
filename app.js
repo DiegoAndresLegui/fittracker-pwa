@@ -1843,11 +1843,13 @@ async function buscarEnOpenFoodFacts(termino) {
   try {
     const esCodigo = /^\d{8,14}$/.test(limpio);
     const fields = "code,product_name,product_name_es,brands,nutriments";
+    const hostAr = ["https:/", "ar" + ".openfoodfacts.org"].join("/");
+    const hostWorld = ["https:/", "world" + ".openfoodfacts.org"].join("/");
     let crudos = [];
 
     if (esCodigo) {
       const res = await fetch(
-        `https://openfoodfacts.org{limpio}.json?fields=${fields}`
+        `${hostWorld}/api/v2/product/${encodeURIComponent(limpio)}.json?fields=${fields}`
       );
       if (res.ok) {
         const data = await res.json();
@@ -1856,8 +1858,8 @@ async function buscarEnOpenFoodFacts(termino) {
     } else {
       const q = encodeURIComponent(limpio);
       const urls = [
-        `https://openfoodfacts.org{q}&search_simple=1&action=process&json=1&page_size=12&fields=${fields}`,
-        `https://openfoodfacts.org{q}&search_simple=1&action=process&json=1&page_size=12&fields=${fields}`
+        `${hostAr}/cgi/search.pl?search_terms=${q}&search_simple=1&action=process&json=1&page_size=12&fields=${fields}`,
+        `${hostWorld}/cgi/search.pl?search_terms=${q}&search_simple=1&action=process&json=1&page_size=12&fields=${fields}`
       ];
 
       for (const url of urls) {
