@@ -1843,6 +1843,20 @@ async function fetchJsonConTimeout(url, timeoutMs = 8000) {
   }
 }
 
+const RESPALDO_BASICOS_OFF = [
+  { id: "bas-arroz-cocido", nombre: "Arroz blanco cocido", kcal100: 130, prot100: 2.7 },
+  { id: "bas-arroz-crudo", nombre: "Arroz blanco crudo", kcal100: 360, prot100: 7.0 },
+  { id: "bas-pollo", nombre: "Pechuga de pollo cocida", kcal100: 165, prot100: 31.0 },
+  { id: "bas-carne", nombre: "Carne vacuna magra cocida", kcal100: 195, prot100: 29.0 },
+  { id: "bas-huevo", nombre: "Huevo entero", kcal100: 143, prot100: 12.6 },
+  { id: "bas-atun", nombre: "Atún al natural escurrido", kcal100: 116, prot100: 25.5 },
+  { id: "bas-avena", nombre: "Avena arrollada seca", kcal100: 389, prot100: 16.9 },
+  { id: "bas-papa", nombre: "Papa hervida", kcal100: 87, prot100: 1.9 },
+  { id: "bas-pan", nombre: "Pan lactal", kcal100: 265, prot100: 8.5 },
+  { id: "bas-leche", nombre: "Leche descremada", kcal100: 35, prot100: 3.4 },
+  { id: "bas-banana", nombre: "Banana", kcal100: 89, prot100: 1.1 }
+];
+
 async function buscarEnOpenFoodFacts(termino) {
   const limpio = String(termino || "").trim();
   const sel = document.getElementById("off-resultados");
@@ -1862,7 +1876,7 @@ async function buscarEnOpenFoodFacts(termino) {
     const esCodigo = /^\d{8,14}$/.test(limpio);
     const fields = "code,product_name,product_name_es,brands,nutriments";
     const proto = "https:" + "/" + "/";
-    const domAr = "ar." + "openfoodfacts" + ".org";
+    const domSearch = "search." + "openfoodfacts" + ".org";
     const domWorld = "world." + "openfoodfacts" + ".org";
     const domNet = "world." + "openfoodfacts" + ".net";
     let crudos = [];
@@ -1878,13 +1892,14 @@ async function buscarEnOpenFoodFacts(termino) {
     } else {
       const q = encodeURIComponent(limpio);
       const urls = [
-        proto + domAr + "/cgi/search.pl?search_terms=" + q + "&search_simple=1&action=process&json=1&page_size=12&fields=" + fields,
-        proto + domWorld + "/cgi/search.pl?search_terms=" + q + "&search_simple=1&action=process&json=1&page_size=12&fields=" + fields
+        proto + domSearch + "/search?q=" + q + "&page_size=12&fields=" + fields,
+        proto + domWorld + "/api/v2/search?categories_tags_en=" + q + "&page_size=12&fields=" + fields
       ];
 
       for (const url of urls) {
         const data = await fetchJsonConTimeout(url);
-        const filtrados = (data?.products || []).filter(
+        const lista = data?.hits || data?.products || [];
+        const filtrados = lista.filter(
           (p) => (p.product_name_es || p.product_name) && p.nutriments
         );
         if (filtrados.length) {
@@ -1897,6 +1912,13 @@ async function buscarEnOpenFoodFacts(termino) {
     resultadosOFF = crudos
       .map(extraerMacrosOFF)
       .filter((p) => p.nombre && (p.kcal100 > 0 || p.prot100 > 0));
+
+    if (!resultadosOFF.length && !esCodigo) {
+      const qNorm = limpio.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      resultadosOFF = RESPALDO_BASICOS_OFF.filter((b) =>
+        b.nombre.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").includes(qNorm)
+      );
+    }
 
     sel.replaceChildren();
     if (!resultadosOFF.length) {
@@ -1930,6 +1952,7 @@ async function buscarEnOpenFoodFacts(termino) {
     btn.textContent = "Buscar";
   }
 }
+
 
 (function iniciarBuscadorOFF() {
   const input = document.getElementById("off-query");
