@@ -592,3 +592,31 @@ input[type="file"]::file-selector-button {
   color: var(--bg);
   border-color: transparent;
 }
+.barra-sesion-global {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: calc(0.55rem + env(safe-area-inset-top)) 1rem 0.55rem;
+  background: linear-gradient(135deg, var(--gold-light), var(--gold));
+  color: var(--bg);
+  text-decoration: none;
+  font-weight: 800;
+  font-size: 0.88rem;
+}
+
+.barra-sesion-global[hidden] {
+  display: none;
+}
+
+.barra-sesion-reloj {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+body.con-sesion-barra .topbar {
+  padding-top: 0.85rem;
+}
