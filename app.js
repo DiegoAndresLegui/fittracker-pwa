@@ -430,7 +430,6 @@ let mesVisible = new Date(
 let borradorGrupo = [];
 let timerInterval = null;
 let barraGlobalInterval = null;
-
 function cargarSesionActiva() {
   try {
     const raw = localStorage.getItem(SESION_KEY);
@@ -780,6 +779,7 @@ function actualizarBarraSesionGlobal() {
     barraGlobalInterval = setInterval(actualizarBarraSesionGlobal, 1000);
   }
 }
+
 const btnToggleAddEj = document.getElementById("btn-toggle-add-ej");
 if (btnToggleAddEj) {
   btnToggleAddEj.addEventListener("click", () => {
@@ -819,8 +819,8 @@ function renderPaginaEntrenar() {
   if (card) card.hidden = false;
 
   document.getElementById("ent-grupo-titulo").textContent = sesion.grupoNombre;
- document.getElementById("ent-hora-inicio").textContent =
-  `Inicio: ${formatearHora(sesion.inicioMs)}`;
+  document.getElementById("ent-hora-inicio").textContent =
+    `Inicio: ${formatearHora(sesion.inicioMs)}`;
 
   const indice = Math.max(0, Math.min(sesion.tarjetas.length - 1, sesion.indice || 0));
   sesion.indice = indice;
@@ -983,7 +983,6 @@ function renderPaginaEntrenar() {
     timerInterval = setInterval(actualizarRelojesEntrenar, 250);
   }
 }
-
 const btnAddSerieFila = document.getElementById("btn-add-serie-fila");
 if (btnAddSerieFila) {
   btnAddSerieFila.addEventListener("click", () => {
@@ -1441,11 +1440,10 @@ function render() {
       listaSes.append(crearItem("Sin sesiones hoy", "Iniciá un grupo para cronometrar"));
     } else {
       sesDia.forEach((s) => {
-        const tope = s.topeAlcanzado ? "" : "";
         listaSes.append(
           crearItem(
             s.grupo,
-            `${formatearHora(s.inicioMs)} → ${formatearHora(s.finMs)} · ${formatearDuracion(s.duracionMs)}${tope}`,
+            `${formatearHora(s.inicioMs)} → ${formatearHora(s.finMs)} · ${formatearDuracion(s.duracionMs)}`,
             () => {
               datos.sesiones = datos.sesiones.filter((x) => x.id !== s.id);
               guardarDatos();
@@ -1783,6 +1781,7 @@ if ("serviceWorker" in navigator) {
     });
   });
 }
+
 let resultadosOFF = [];
 
 function extraerMacrosOFF(prod) {
@@ -1862,26 +1861,25 @@ async function buscarEnOpenFoodFacts(termino) {
   try {
     const esCodigo = /^\d{8,14}$/.test(limpio);
     const fields = "code,product_name,product_name_es,brands,nutriments";
-    const hostWorld = ["https:/", "world.openfoodfacts.org"].join("/");
-    const hostNet = ["https:/", "world.openfoodfacts.net"].join("/");
+    const proto = "https:" + "/" + "/";
+    const domAr = "ar." + "openfoodfacts" + ".org";
+    const domWorld = "world." + "openfoodfacts" + ".org";
+    const domNet = "world." + "openfoodfacts" + ".net";
     let crudos = [];
 
     if (esCodigo) {
       const code = encodeURIComponent(limpio);
-      const urlOrg = [hostWorld, "api", "v2", "product", code + ".json?fields=" + fields].join("/");
-      const urlNet = [hostNet, "api", "v2", "product", code + ".json?fields=" + fields].join("/");
       const data =
-        (await fetchJsonConTimeout(urlOrg)) ||
-        (await fetchJsonConTimeout(urlNet));
+        (await fetchJsonConTimeout(proto + domWorld + "/api/v2/product/" + code + ".json?fields=" + fields)) ||
+        (await fetchJsonConTimeout(proto + domNet + "/api/v2/product/" + code + ".json?fields=" + fields));
       if (data && data.status === 1 && data.product) {
         crudos = [data.product];
       }
     } else {
       const q = encodeURIComponent(limpio);
       const urls = [
-        [hostWorld, "api", "v2", "search?search_terms=" + q + "&countries_tags_en=argentina&page_size=12&fields=" + fields].join("/"),
-        [hostWorld, "api", "v2", "search?search_terms=" + q + "&page_size=12&fields=" + fields].join("/"),
-        [hostWorld, "cgi", "search.pl?search_terms=" + q + "&search_simple=1&action=process&json=1&page_size=12&fields=" + fields].join("/")
+        proto + domAr + "/cgi/search.pl?search_terms=" + q + "&search_simple=1&action=process&json=1&page_size=12&fields=" + fields,
+        proto + domWorld + "/cgi/search.pl?search_terms=" + q + "&search_simple=1&action=process&json=1&page_size=12&fields=" + fields
       ];
 
       for (const url of urls) {
@@ -1955,4 +1953,3 @@ async function buscarEnOpenFoodFacts(termino) {
     gramosEl.addEventListener("input", recalcularMacrosOFF);
   }
 })();
-
