@@ -484,6 +484,72 @@ function actualizarRelojesEntrenar() {
     }
   }
 }
+let barraGlobalInterval = null;
+
+function asegurarBarraSesionGlobal() {
+  if (document.body.dataset.page === "entrenar") return null;
+  let barra = document.getElementById("barra-sesion-global");
+  if (!barra) {
+    barra = document.createElement("a");
+    barra.id = "barra-sesion-global";
+    barra.href = "./entrenar.html";
+    barra.className = "barra-sesion-global";
+    barra.hidden = true;
+
+    const texto = document.createElement("span");
+    texto.id = "barra-sesion-texto";
+
+    const reloj = document.createElement("span");
+    reloj.id = "barra-sesion-reloj";
+    reloj.className = "barra-sesion-reloj";
+
+    barra.append(texto, reloj);
+    document.body.prepend(barra);
+  }
+  return barra;
+}
+
+function actualizarBarraSesionGlobal() {
+  if (document.body.dataset.page === "entrenar") return;
+  const barra = asegurarBarraSesionGlobal();
+  if (!barra) return;
+
+  const sesion = cargarSesionActiva();
+  const tabEj = document.querySelector('.tabbar a[href="./ejercicios.html"], .tabbar a[href="./entrenar.html"]');
+
+  if (!sesion) {
+    barra.hidden = true;
+    document.body.classList.remove("con-sesion-barra");
+    if (tabEj) tabEj.setAttribute("href", "./ejercicios.html");
+    if (barraGlobalInterval) {
+      clearInterval(barraGlobalInterval);
+      barraGlobalInterval = null;
+    }
+    return;
+  }
+
+  const transcurrido = Date.now() - sesion.inicioMs;
+  if (transcurrido >= MAX_SESION_MS) {
+    finalizarSesionActiva(true, false);
+    return;
+  }
+
+  const tarjetaActual = sesion.tarjetas?.[sesion.indice || 0];
+  const nombreActivo = tarjetaActual?.nombre || sesion.grupoNombre;
+
+  document.getElementById("barra-sesion-texto").textContent =
+    `Entrenamiento activo: ${nombreActivo}`;
+  document.getElementById("barra-sesion-reloj").textContent =
+    formatearDuracion(transcurrido);
+
+  barra.hidden = false;
+  document.body.classList.add("con-sesion-barra");
+  if (tabEj) tabEj.setAttribute("href", "./entrenar.html");
+
+  if (!barraGlobalInterval) {
+    barraGlobalInterval = setInterval(actualizarBarraSesionGlobal, 1000);
+  }
+}
 
 function renderPaginaEntrenar() {
   if (document.body.dataset.page !== "entrenar") return;
@@ -1080,6 +1146,7 @@ function render() {
   renderGrupos();
   renderBorradorGrupo();
   renderPaginaEntrenar();
+  actualizarBarraSesionGlobal();
   renderCalendario();
   renderGraficoPeso();
 }
