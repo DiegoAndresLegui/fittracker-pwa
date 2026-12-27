@@ -549,14 +549,27 @@ input[type="file"]::file-selector-button {
 
 .serie-fila {
   display: grid;
-  grid-template-columns: auto 1fr 1fr auto auto;
+  grid-template-columns: auto minmax(56px, 0.85fr) auto minmax(52px, 0.75fr) auto auto;
   align-items: center;
-  gap: 0.45rem;
-  padding: 0.55rem 0.65rem;
+  gap: 0.35rem;
+  padding: 0.55rem 0.6rem;
   border-radius: 10px;
   background: var(--surface-alt);
   border: 1px solid rgba(212, 175, 55, 0.22);
 }
+
+.serie-1rm {
+  font-size: 0.72rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--gold-light);
+  white-space: nowrap;
+  padding: 0.25rem 0.4rem;
+  border-radius: 6px;
+  border: 1px solid var(--gold-border);
+  background: var(--surface);
+}
+
 
 .serie-fila.hecha {
   border-color: var(--gold);
