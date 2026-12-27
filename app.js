@@ -1825,6 +1825,25 @@ function recalcularMacrosOFF() {
   protEl.value = (prod.prot100 * factor).toFixed(1);
 }
 
+async function fetchJsonConTimeout(url, timeoutMs = 8000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      method: "GET",
+      mode: "cors",
+      credentials: "omit",
+      signal: controller.signal
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch (_) {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function buscarEnOpenFoodFacts(termino) {
   const limpio = String(termino || "").trim();
   const sel = document.getElementById("off-resultados");
@@ -1843,30 +1862,29 @@ async function buscarEnOpenFoodFacts(termino) {
   try {
     const esCodigo = /^\d{8,14}$/.test(limpio);
     const fields = "code,product_name,product_name_es,brands,nutriments";
-    const hostAr = ["https:/", "ar" + ".openfoodfacts.org"].join("/");
     const hostWorld = ["https:/", "world" + ".openfoodfacts.org"].join("/");
+    const hostNet = ["https:/", "world" + ".openfoodfacts.net"].join("/");
     let crudos = [];
 
     if (esCodigo) {
-      const res = await fetch(
-        `${hostWorld}/api/v2/product/${encodeURIComponent(limpio)}.json?fields=${fields}`
-      );
-      if (res.ok) {
-        const data = await res.json();
-        if (data.status === 1 && data.product) crudos = [data.product];
+      const code = encodeURIComponent(limpio);
+      const data =
+        (await fetchJsonConTimeout(`${hostWorld}/api/v2/product/${code}.json?fields=${fields}`)) ||
+        (await fetchJsonConTimeout(`${hostNet}/api/v2/product/${code}.json?fields=${fields}`));
+      if (data && data.status === 1 && data.product) {
+        crudos = [data.product];
       }
     } else {
       const q = encodeURIComponent(limpio);
       const urls = [
-        `${hostAr}/cgi/search.pl?search_terms=${q}&search_simple=1&action=process&json=1&page_size=12&fields=${fields}`,
+        `${hostWorld}/api/v2/search?search_terms=${q}&countries_tags_en=argentina&page_size=12&fields=${fields}`,
+        `${hostWorld}/api/v2/search?search_terms=${q}&page_size=12&fields=${fields}`,
         `${hostWorld}/cgi/search.pl?search_terms=${q}&search_simple=1&action=process&json=1&page_size=12&fields=${fields}`
       ];
 
       for (const url of urls) {
-        const res = await fetch(url);
-        if (!res.ok) continue;
-        const data = await res.json();
-        const filtrados = (data.products || []).filter(
+        const data = await fetchJsonConTimeout(url);
+        const filtrados = (data?.products || []).filter(
           (p) => (p.product_name_es || p.product_name) && p.nutriments
         );
         if (filtrados.length) {
@@ -1884,7 +1902,7 @@ async function buscarEnOpenFoodFacts(termino) {
     if (!resultadosOFF.length) {
       const vacio = document.createElement("option");
       vacio.value = "";
-      vacio.textContent = "Sin resultados con tabla nutricional";
+      vacio.textContent = "Sin resultados (probá código de barras o palabra más corta)";
       sel.append(vacio);
       return;
     }
@@ -1907,12 +1925,6 @@ async function buscarEnOpenFoodFacts(termino) {
       if (gramosEl && !gramosEl.value) gramosEl.value = "100";
       recalcularMacrosOFF();
     }
-  } catch (err) {
-    sel.replaceChildren();
-    const optErr = document.createElement("option");
-    optErr.value = "";
-    optErr.textContent = `Error al buscar (${err.message})`;
-    sel.append(optErr);
   } finally {
     btn.disabled = false;
     btn.textContent = "Buscar";
