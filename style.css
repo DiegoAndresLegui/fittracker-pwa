@@ -103,6 +103,8 @@ input:focus, select:focus {
 
 #fecha-activa {
   width: auto;
+  margin-left: auto;
+  flex-shrink: 0;
   color-scheme: dark;
 }
 
