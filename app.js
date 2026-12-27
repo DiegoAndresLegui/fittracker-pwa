@@ -1783,3 +1783,159 @@ if ("serviceWorker" in navigator) {
     });
   });
 }
+let resultadosOFF = [];
+
+function extraerMacrosOFF(prod) {
+  const n = prod?.nutriments || {};
+  const kcalRaw =
+    n["energy-kcal_100g"] ??
+    n["energy-kcal"] ??
+    (Number.isFinite(Number(n["energy_100g"])) ? Number(n["energy_100g"]) / 4.184 : 0);
+  const protRaw = n["proteins_100g"] ?? n["proteins"] ?? 0;
+
+  const kcal100 = Math.max(0, Math.round(Number(kcalRaw) || 0));
+  const prot100 = Math.max(0, Number((Number(protRaw) || 0).toFixed(1)));
+  const nombreBase = String(prod.product_name_es || prod.product_name || "").trim();
+  const marca = String(prod.brands || "").split(",")[0].trim();
+
+  return {
+    id: String(prod.code || nombreBase || Math.random()),
+    nombre: marca ? `${nombreBase} (${marca})` : nombreBase,
+    kcal100,
+    prot100
+  };
+}
+
+function recalcularMacrosOFF() {
+  const sel = document.getElementById("off-resultados");
+  const gramosEl = document.getElementById("com-gramos");
+  const nombreEl = document.getElementById("com-nombre");
+  const kcalEl = document.getElementById("com-kcal");
+  const protEl = document.getElementById("com-prot");
+  if (!sel || !gramosEl || !kcalEl || !protEl) return;
+
+  const prod = resultadosOFF.find((p) => p.id === sel.value);
+  if (!prod) return;
+
+  const gramos = Number(gramosEl.value || 100);
+  const factor = gramos / 100;
+
+  if (nombreEl) nombreEl.value = `${prod.nombre} (${gramos} g)`;
+  kcalEl.value = Math.round(prod.kcal100 * factor);
+  protEl.value = (prod.prot100 * factor).toFixed(1);
+}
+
+async function buscarEnOpenFoodFacts(termino) {
+  const limpio = String(termino || "").trim();
+  const sel = document.getElementById("off-resultados");
+  const btn = document.getElementById("btn-off-buscar");
+  if (!limpio || !sel || !btn) return;
+
+  btn.disabled = true;
+  btn.textContent = "Buscando...";
+  sel.hidden = false;
+  sel.replaceChildren();
+  const cargando = document.createElement("option");
+  cargando.value = "";
+  cargando.textContent = "Consultando Open Food Facts...";
+  sel.append(cargando);
+
+  try {
+    const esCodigo = /^\d{8,14}$/.test(limpio);
+    const fields = "code,product_name,product_name_es,brands,nutriments";
+    let crudos = [];
+
+    if (esCodigo) {
+      const res = await fetch(
+        `https://openfoodfacts.org{limpio}.json?fields=${fields}`
+      );
+      if (res.ok) {
+        const data = await res.json();
+        if (data.status === 1 && data.product) crudos = [data.product];
+      }
+    } else {
+      const q = encodeURIComponent(limpio);
+      const urls = [
+        `https://openfoodfacts.org{q}&search_simple=1&action=process&json=1&page_size=12&fields=${fields}`,
+        `https://openfoodfacts.org{q}&search_simple=1&action=process&json=1&page_size=12&fields=${fields}`
+      ];
+
+      for (const url of urls) {
+        const res = await fetch(url);
+        if (!res.ok) continue;
+        const data = await res.json();
+        const filtrados = (data.products || []).filter(
+          (p) => (p.product_name_es || p.product_name) && p.nutriments
+        );
+        if (filtrados.length) {
+          crudos = filtrados;
+          break;
+        }
+      }
+    }
+
+    resultadosOFF = crudos
+      .map(extraerMacrosOFF)
+      .filter((p) => p.nombre && (p.kcal100 > 0 || p.prot100 > 0));
+
+    sel.replaceChildren();
+    if (!resultadosOFF.length) {
+      const vacio = document.createElement("option");
+      vacio.value = "";
+      vacio.textContent = "Sin resultados con tabla nutricional";
+      sel.append(vacio);
+      return;
+    }
+
+    const optInicial = document.createElement("option");
+    optInicial.value = "";
+    optInicial.textContent = `Elegí un producto (${resultadosOFF.length})`;
+    sel.append(optInicial);
+
+    resultadosOFF.forEach((p) => {
+      const opt = document.createElement("option");
+      opt.value = p.id;
+      opt.textContent = `${p.nombre} · ${p.kcal100} kcal · ${p.prot100} g prot / 100 g`;
+      sel.append(opt);
+    });
+
+    if (resultadosOFF.length === 1) {
+      sel.value = resultadosOFF[0].id;
+      const gramosEl = document.getElementById("com-gramos");
+      if (gramosEl && !gramosEl.value) gramosEl.value = "100";
+      recalcularMacrosOFF();
+    }
+  } catch (err) {
+    sel.replaceChildren();
+    const optErr = document.createElement("option");
+    optErr.value = "";
+    optErr.textContent = `Error al buscar (${err.message})`;
+    sel.append(optErr);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Buscar";
+  }
+}
+
+(function iniciarBuscadorOFF() {
+  const input = document.getElementById("off-query");
+  const btn = document.getElementById("btn-off-buscar");
+  const sel = document.getElementById("off-resultados");
+  const gramosEl = document.getElementById("com-gramos");
+  if (!input || !btn || !sel) return;
+
+  btn.addEventListener("click", () => buscarEnOpenFoodFacts(input.value));
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      buscarEnOpenFoodFacts(input.value);
+    }
+  });
+  sel.addEventListener("change", () => {
+    if (gramosEl && !gramosEl.value) gramosEl.value = "100";
+    recalcularMacrosOFF();
+  });
+  if (gramosEl) {
+    gramosEl.addEventListener("input", recalcularMacrosOFF);
+  }
+})();
