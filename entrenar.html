@@ -34,21 +34,44 @@
       </div>
     </section>
 
+    <button type="button" id="btn-toggle-add-ej" class="btn-ghost" aria-expanded="false" hidden>+ Agregar ejercicio</button>
+
+    <form id="form-serie-suelta" class="card form-grid" hidden>
+      <h2>Agregar ejercicio a este plan</h2>
+      <select id="ej-categoria" aria-label="Filtrar parte del cuerpo">
+        <option value="">Todas las zonas</option>
+      </select>
+      <select id="ej-equipment" aria-label="Filtrar equipamiento">
+        <option value="">Todo el equipamiento</option>
+      </select>
+      <select id="ej-select" aria-label="Elegir ejercicio del catálogo" required>
+        <option value="">Cargando catálogo...</option>
+      </select>
+      <img id="ej-preview" class="ej-preview" alt="Vista previa del ejercicio" hidden />
+      <button type="button" id="ej-btn-ampliar" class="btn-ghost" aria-expanded="false" hidden>Ampliar</button>
+      <p id="ej-instrucciones" class="muted ej-instrucciones" hidden></p>
+      <div class="row-2">
+        <input id="ej-peso" type="number" step="0.5" min="0" max="500" placeholder="kg (opcional)" />
+        <input id="ej-reps" type="number" min="1" max="200" placeholder="Reps (opcional)" />
+      </div>
+      <button type="submit">Agregar al plan</button>
+    </form>
+
     <nav id="ent-selector-tarjetas" class="tarjetas-nav" aria-label="Elegir tarjeta de ejercicio"></nav>
 
     <article id="ent-tarjeta" class="card tarjeta-ej" hidden>
-      <button type="button" id="btn-add-serie-fila" class="btn-ghost">+ Agregar serie</button>
-      <button type="button" id="btn-quitar-ej-plan" class="btn-del">Quitar ejercicio del plan</button>
       <div class="chart-head">
         <h2 id="ent-ej-nombre">—</h2>
         <span id="ent-ej-num" class="muted">Tarjeta 1</span>
       </div>
       <img id="ent-ej-media" class="ej-preview" alt="Demostración del ejercicio" hidden />
+      <button type="button" id="ent-btn-ampliar" class="btn-ghost" aria-expanded="false" hidden>Ampliar</button>
       <p id="ent-ej-instrucciones" class="muted ej-instrucciones" hidden></p>
 
       <div id="ent-series-lista" class="series-editor"></div>
 
       <button type="button" id="btn-add-serie-fila" class="btn-ghost">+ Agregar serie</button>
+      <button type="button" id="btn-quitar-ej-plan" class="btn-del">Quitar ejercicio del plan</button>
     </article>
 
     <section id="ent-sin-sesion" class="card form-grid" hidden>
