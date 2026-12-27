@@ -1862,24 +1862,26 @@ async function buscarEnOpenFoodFacts(termino) {
   try {
     const esCodigo = /^\d{8,14}$/.test(limpio);
     const fields = "code,product_name,product_name_es,brands,nutriments";
-    const hostWorld = ["https:/", "world" + ".openfoodfacts.org"].join("/");
-    const hostNet = ["https:/", "world" + ".openfoodfacts.net"].join("/");
+    const hostWorld = ["https:/", "world.openfoodfacts.org"].join("/");
+    const hostNet = ["https:/", "world.openfoodfacts.net"].join("/");
     let crudos = [];
 
     if (esCodigo) {
       const code = encodeURIComponent(limpio);
+      const urlOrg = [hostWorld, "api", "v2", "product", code + ".json?fields=" + fields].join("/");
+      const urlNet = [hostNet, "api", "v2", "product", code + ".json?fields=" + fields].join("/");
       const data =
-        (await fetchJsonConTimeout(`${hostWorld}/api/v2/product/${code}.json?fields=${fields}`)) ||
-        (await fetchJsonConTimeout(`${hostNet}/api/v2/product/${code}.json?fields=${fields}`));
+        (await fetchJsonConTimeout(urlOrg)) ||
+        (await fetchJsonConTimeout(urlNet));
       if (data && data.status === 1 && data.product) {
         crudos = [data.product];
       }
     } else {
       const q = encodeURIComponent(limpio);
       const urls = [
-        `${hostWorld}/api/v2/search?search_terms=${q}&countries_tags_en=argentina&page_size=12&fields=${fields}`,
-        `${hostWorld}/api/v2/search?search_terms=${q}&page_size=12&fields=${fields}`,
-        `${hostWorld}/cgi/search.pl?search_terms=${q}&search_simple=1&action=process&json=1&page_size=12&fields=${fields}`
+        [hostWorld, "api", "v2", "search?search_terms=" + q + "&countries_tags_en=argentina&page_size=12&fields=" + fields].join("/"),
+        [hostWorld, "api", "v2", "search?search_terms=" + q + "&page_size=12&fields=" + fields].join("/"),
+        [hostWorld, "cgi", "search.pl?search_terms=" + q + "&search_simple=1&action=process&json=1&page_size=12&fields=" + fields].join("/")
       ];
 
       for (const url of urls) {
@@ -1909,13 +1911,13 @@ async function buscarEnOpenFoodFacts(termino) {
 
     const optInicial = document.createElement("option");
     optInicial.value = "";
-    optInicial.textContent = `Elegí un producto (${resultadosOFF.length})`;
+    optInicial.textContent = "Elegí un producto (" + resultadosOFF.length + ")";
     sel.append(optInicial);
 
     resultadosOFF.forEach((p) => {
       const opt = document.createElement("option");
       opt.value = p.id;
-      opt.textContent = `${p.nombre} · ${p.kcal100} kcal · ${p.prot100} g prot / 100 g`;
+      opt.textContent = p.nombre + " · " + p.kcal100 + " kcal · " + p.prot100 + " g prot / 100 g";
       sel.append(opt);
     });
 
@@ -1953,3 +1955,4 @@ async function buscarEnOpenFoodFacts(termino) {
     gramosEl.addEventListener("input", recalcularMacrosOFF);
   }
 })();
+
