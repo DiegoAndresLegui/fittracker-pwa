@@ -1,12 +1,73 @@
 const STORAGE_KEY = "fittracker_data_v1";
 const FECHA_KEY = "fittracker_fecha";
 const SESION_KEY = "fittracker_sesion_activa";
-const CATALOGO_KEY = "fittracker_catalogo_v5";
 const DATASET_BASE = "./";
 const CATALOGO_URL = "./exercises.json";
 const MAX_SESION_MS = 4 * 60 * 60 * 1000;
 const DESCANSO_BASE_MS = 60 * 1000;
 const DESCANSO_EXTRA_MS = 15 * 1000;
+
+const PLANES_POR_DEFECTO = [
+  {
+    id: 900001,
+    nombre: "Push",
+    items: [
+      { id: "0025", name: "barbell bench press" },
+      { id: "0047", name: "barbell incline bench press" },
+      { id: "0091", name: "barbell seated overhead press" },
+      { id: "0041", name: "barbell front raise" },
+      { id: "0030", name: "barbell close-grip bench press" },
+      { id: "0129", name: "bench dip (knees bent)" }
+    ]
+  },
+  {
+    id: 900002,
+    nombre: "Pull",
+    items: [
+      { id: "0017", name: "assisted pull-up" },
+      { id: "0007", name: "alternate lateral pulldown" },
+      { id: "0027", name: "barbell bent over row" },
+      { id: "3017", name: "barbell pendlay row" },
+      { id: "0095", name: "barbell shrug" },
+      { id: "0031", name: "barbell curl" }
+    ]
+  },
+  {
+    id: 900003,
+    nombre: "Leg",
+    items: [
+      { id: "0043", name: "barbell full squat" },
+      { id: "0085", name: "barbell romanian deadlift" },
+      { id: "1409", name: "barbell glute bridge" },
+      { id: "0054", name: "barbell lunge" },
+      { id: "1372", name: "barbell standing calf raise" },
+      { id: "0088", name: "barbell seated calf raise" }
+    ]
+  },
+  {
+    id: 900004,
+    nombre: "Abs",
+    items: [
+      { id: "0001", name: "3/4 sit-up" },
+      { id: "0003", name: "air bike" },
+      { id: "0006", name: "alternate heel touchers" },
+      { id: "0011", name: "assisted hanging knee raise" },
+      { id: "0084", name: "barbell rollerout" },
+      { id: "0112", name: "barbell standing twist" }
+    ]
+  },
+  {
+    id: 900005,
+    nombre: "Walking and Run",
+    items: [
+      { id: "3672", name: "back and forth step" },
+      { id: "3220", name: "astride jumps (male)" },
+      { id: "3360", name: "bear crawl" },
+      { id: "1473", name: "backward jump" },
+      { id: "1368", name: "ankle circles" }
+    ]
+  }
+];
 
 function cargarDatos() {
   try {
@@ -34,6 +95,66 @@ function guardarDatos() {
     return true;
   } catch (_) {
     return false;
+  }
+}
+
+function asegurarPlanesPorDefecto() {
+  let huboCambios = false;
+
+  PLANES_POR_DEFECTO.forEach((plan) => {
+    const existente = datos.grupos.find(
+      (g) =>
+        g.id === plan.id ||
+        String(g.nombre || "").trim().toLowerCase() === plan.nombre.toLowerCase()
+    );
+
+    if (!existente) {
+      const ejerciciosPlan = plan.items.map((ref) => {
+        const hallado = catalogo.find(
+          (c) => c.id === ref.id || c.nombre.toLowerCase() === ref.name.toLowerCase()
+        );
+        return {
+          datasetId: hallado?.id || ref.id,
+          nombre: hallado?.nombre || ref.name,
+          categoria: hallado?.categoria || "",
+          equipo: hallado?.equipo || "",
+          instruccionesEs: hallado?.instruccionesEs || "",
+          imagen: hallado?.imagen || "",
+          gif: hallado?.gif || "",
+          seriesDefecto: 2
+        };
+      });
+      datos.grupos.push({
+        id: plan.id,
+        nombre: plan.nombre,
+        ejercicios: ejerciciosPlan
+      });
+      huboCambios = true;
+    } else if (catalogo.length) {
+      existente.ejercicios.forEach((ej) => {
+        if (!ej.imagen && !ej.gif) {
+          const hallado = catalogo.find(
+            (c) =>
+              c.id === ej.datasetId ||
+              c.nombre.toLowerCase() === String(ej.nombre || "").toLowerCase()
+          );
+          if (hallado) {
+            ej.datasetId = hallado.id;
+            ej.nombre = hallado.nombre;
+            ej.categoria = hallado.categoria;
+            ej.equipo = hallado.equipo;
+            ej.instruccionesEs = hallado.instruccionesEs;
+            ej.imagen = hallado.imagen;
+            ej.gif = hallado.gif;
+            huboCambios = true;
+          }
+        }
+      });
+    }
+  });
+
+  if (huboCambios) {
+    guardarDatos();
   }
 }
 
@@ -70,16 +191,27 @@ function mostrarMediaEjercicio(imgEl, ej) {
   imgEl.hidden = false;
 }
 
-function mostrarInstruccionesEjercicio(el, texto) {
-  if (!el) return;
+function configurarInstruccionesPlegables(btnId, textId, texto) {
+  const btn = document.getElementById(btnId);
+  const el = document.getElementById(textId);
+  if (!btn || !el) return;
+
   const limpio = String(texto || "").trim();
-  if (!limpio) {
-    el.hidden = true;
-    el.textContent = "";
-    return;
-  }
   el.textContent = limpio;
-  el.hidden = false;
+  el.hidden = true;
+  btn.textContent = "Ampliar";
+  btn.setAttribute("aria-expanded", "false");
+  btn.hidden = !limpio;
+
+  if (!btn.dataset.bound) {
+    btn.dataset.bound = "1";
+    btn.addEventListener("click", () => {
+      const abierto = !el.hidden;
+      el.hidden = abierto;
+      btn.textContent = abierto ? "Ampliar" : "Ocultar";
+      btn.setAttribute("aria-expanded", String(!abierto));
+    });
+  }
 }
 
 function poblarSelectOpciones(selectId, valores, textoTodos, valorActual) {
@@ -103,10 +235,9 @@ function poblarSelectOpciones(selectId, valores, textoTodos, valorActual) {
   return sel.value;
 }
 
-function poblarDesplegableEjercicios(selectId, categoria, equipo, previewId, instId) {
+function poblarDesplegableEjercicios(selectId, categoria, equipo, previewId, btnId, instId) {
   const select = document.getElementById(selectId);
   const preview = document.getElementById(previewId);
-  const inst = document.getElementById(instId);
   if (!select) return;
 
   const filtrados = catalogo
@@ -129,7 +260,7 @@ function poblarDesplegableEjercicios(selectId, categoria, equipo, previewId, ins
   });
 
   mostrarMediaEjercicio(preview, null);
-  mostrarInstruccionesEjercicio(inst, "");
+  configurarInstruccionesPlegables(btnId, instId, "");
 }
 
 function refrescarListaEjercicios(prefijo) {
@@ -137,12 +268,13 @@ function refrescarListaEjercicios(prefijo) {
   const eqId = `${prefijo}-equipment`;
   const ejId = prefijo === "grp" ? "grp-ej-select" : "ej-select";
   const previewId = prefijo === "grp" ? "grp-ej-preview" : "ej-preview";
+  const btnId = prefijo === "grp" ? "grp-btn-ampliar" : "ej-btn-ampliar";
   const instId = prefijo === "grp" ? "grp-ej-instrucciones" : "ej-instrucciones";
 
   const catElegida = document.getElementById(catId)?.value || "";
   const eqElegido = document.getElementById(eqId)?.value || "";
 
-  poblarDesplegableEjercicios(ejId, catElegida, eqElegido, previewId, instId);
+  poblarDesplegableEjercicios(ejId, catElegida, eqElegido, previewId, btnId, instId);
 }
 
 function inicializarSelectoresCatalogo() {
@@ -170,6 +302,7 @@ async function cargarCatalogo() {
   const necesitaCatalogo =
     document.getElementById("ej-select") ||
     document.getElementById("grp-ej-select") ||
+    document.getElementById("lista-grupos") ||
     document.body.dataset.page === "entrenar";
   if (!necesitaCatalogo) return;
 
@@ -182,22 +315,17 @@ async function cargarCatalogo() {
     const lista = JSON.parse(texto.slice(inicioJson));
     catalogo = lista.map(normalizarEjercicioDataset).filter((e) => e.id && e.nombre);
   } catch (err) {
-    try {
-      const cache = localStorage.getItem(CATALOGO_KEY);
-      if (cache) catalogo = JSON.parse(cache);
-    } catch (_) {}
-    if (!catalogo.length) {
-      ["grp-ej-select", "ej-select"].forEach((id) => {
-        const sel = document.getElementById(id);
-        if (sel && sel.options[0]) {
-          sel.options[0].textContent = `Error: ${err.message}`;
-        }
-      });
-      return;
-    }
+    ["grp-ej-select", "ej-select"].forEach((id) => {
+      const sel = document.getElementById(id);
+      if (sel && sel.options[0]) {
+        sel.options[0].textContent = `Error: ${err.message}`;
+      }
+    });
   }
 
+  asegurarPlanesPorDefecto();
   inicializarSelectoresCatalogo();
+  renderGrupos();
   renderPaginaEntrenar();
 }
 
@@ -298,6 +426,7 @@ let mesVisible = new Date(
 
 let borradorGrupo = [];
 let timerInterval = null;
+let barraGlobalInterval = null;
 
 function cargarSesionActiva() {
   try {
@@ -314,6 +443,21 @@ function guardarSesionActiva(sesion) {
   } else {
     localStorage.setItem(SESION_KEY, JSON.stringify(sesion));
   }
+}
+
+function calcular1RM(kg, reps) {
+  const peso = Number(kg);
+  const r = Number(reps);
+  if (!Number.isFinite(peso) || peso <= 0 || !Number.isFinite(r) || r <= 0) {
+    return 0;
+  }
+  if (r === 1) return peso;
+  return peso * (1 + r / 30);
+}
+
+function texto1RM(kg, reps) {
+  const val = calcular1RM(kg, reps);
+  return val > 0 ? `1RM ${val.toFixed(1)}` : "1RM —";
 }
 
 function crearTarjetaInicial(ej) {
@@ -337,21 +481,6 @@ function crearTarjetaInicial(ej) {
   };
 }
 
-function calcular1RM(kg, reps) {
-  const peso = Number(kg);
-  const r = Number(reps);
-  if (!Number.isFinite(peso) || peso <= 0 || !Number.isFinite(r) || r <= 0) {
-    return 0;
-  }
-  if (r === 1) return peso;
-  return peso * (1 + r / 30);
-}
-
-function texto1RM(kg, reps) {
-  const val = calcular1RM(kg, reps);
-  return val > 0 ? `1RM ${val.toFixed(1)}` : "1RM —";
-}
-
 function sincronizarGrupoDesdeSesion(sesion) {
   if (!sesion || !Array.isArray(sesion.tarjetas)) return;
   const idx = datos.grupos.findIndex((g) => g.id === sesion.grupoId);
@@ -371,6 +500,7 @@ function sincronizarGrupoDesdeSesion(sesion) {
 }
 
 function evaluarRecordSerie(datasetId, nombre, peso, reps) {
+  if (!Number.isFinite(peso) || peso <= 0) return null;
   const previos = (datos.ejercicios || []).filter(
     (e) =>
       (datasetId && e.datasetId === datasetId) ||
@@ -379,10 +509,7 @@ function evaluarRecordSerie(datasetId, nombre, peso, reps) {
   if (!previos.length) return null;
 
   const rmActual = calcular1RM(peso, reps);
-  const maxRmPrevio = Math.max(
-    0,
-    ...previos.map((e) => calcular1RM(e.peso, e.reps))
-  );
+  const maxRmPrevio = Math.max(0, ...previos.map((e) => calcular1RM(e.peso, e.reps)));
   const mismosReps = previos.filter((e) => Number(e.reps) === Number(reps));
   const maxPesoMismosReps = mismosReps.length
     ? Math.max(...mismosReps.map((e) => Number(e.peso || 0)))
@@ -414,6 +541,7 @@ async function notificarRecord(mensaje) {
     }
   } catch (_) {}
 }
+
 function crearItem(titulo, subtitulo, onDelete, fotoSrc) {
   const li = document.createElement("li");
   li.className = "item";
@@ -479,6 +607,7 @@ function finalizarSesionActiva(porTope = false, redirigir = false) {
   }
   render();
 }
+
 async function pedirPermisoNotificacion() {
   if (!("Notification" in window)) return false;
   if (Notification.permission === "granted") return true;
@@ -489,32 +618,6 @@ async function pedirPermisoNotificacion() {
   } catch (_) {
     return false;
   }
-}
-
-async function notificarFinDescanso(nombreEjercicio) {
-  reproducirPitidoDescanso();
-  if (!("Notification" in window) || Notification.permission !== "granted") return;
-
-  const opciones = {
-    body: nombreEjercicio
-      ? `Listo para la siguiente serie de ${nombreEjercicio}.`
-      : "Listo para la siguiente serie.",
-    icon: "./icons/icon-192.png",
-    tag: "fittracker-descanso",
-    renotify: true
-  };
-
-  try {
-    const reg = await navigator.serviceWorker?.getRegistration();
-    if (reg && reg.showNotification) {
-      await reg.showNotification("Descanso terminado", opciones);
-      return;
-    }
-  } catch (_) {}
-
-  try {
-    new Notification("Descanso terminado", opciones);
-  } catch (_) {}
 }
 
 function reproducirPitidoDescanso() {
@@ -533,6 +636,47 @@ function reproducirPitidoDescanso() {
     osc.stop(ctx.currentTime + 0.28);
   } catch (_) {}
 }
+
+function mostrarAvisoDescansoPantalla(texto) {
+  let aviso = document.getElementById("aviso-fin-descanso");
+  if (!aviso) {
+    aviso = document.createElement("div");
+    aviso.id = "aviso-fin-descanso";
+    aviso.style.cssText =
+      "position:fixed;top:calc(12px + env(safe-area-inset-top));left:12px;right:12px;z-index:90;padding:0.9rem 1rem;border-radius:12px;background:#141417;border:2px solid #f1d279;color:#ffffff;font-weight:700;text-align:center;";
+    document.body.append(aviso);
+  }
+  aviso.textContent = texto;
+  aviso.hidden = false;
+  clearTimeout(aviso._timer);
+  aviso._timer = setTimeout(() => {
+    aviso.hidden = true;
+  }, 6000);
+}
+
+async function notificarFinDescanso(nombreEjercicio) {
+  const texto = nombreEjercicio
+    ? `Descanso terminado: sigue ${nombreEjercicio}`
+    : "Descanso terminado: listo para la siguiente serie";
+
+  reproducirPitidoDescanso();
+  mostrarAvisoDescansoPantalla(texto);
+
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+
+  try {
+    const reg = await navigator.serviceWorker?.ready;
+    if (reg && reg.showNotification) {
+      await reg.showNotification("Descanso terminado", {
+        body: texto,
+        icon: "./icons/icon-192.png",
+        tag: "fittracker-descanso",
+        renotify: true
+      });
+    }
+  } catch (_) {}
+}
+
 function actualizarRelojesEntrenar() {
   const sesion = cargarSesionActiva();
   if (!sesion) return;
@@ -557,7 +701,7 @@ function actualizarRelojesEntrenar() {
       tiempoEl.textContent = formatearMinSeg(restante);
     } else {
       banner.hidden = true;
-     if (sesion.descansoFinMs) {
+      if (sesion.descansoFinMs) {
         const ejActual = sesion.tarjetas?.[sesion.indice || 0]?.nombre || "";
         sesion.descansoFinMs = null;
         guardarSesionActiva(sesion);
@@ -566,7 +710,6 @@ function actualizarRelojesEntrenar() {
     }
   }
 }
-let barraGlobalInterval = null;
 
 function asegurarBarraSesionGlobal() {
   if (document.body.dataset.page === "entrenar") return null;
@@ -597,7 +740,9 @@ function actualizarBarraSesionGlobal() {
   if (!barra) return;
 
   const sesion = cargarSesionActiva();
-  const tabEj = document.querySelector('.tabbar a[href="./ejercicios.html"], .tabbar a[href="./entrenar.html"]');
+  const tabEj = document.querySelector(
+    '.tabbar a[href="./ejercicios.html"], .tabbar a[href="./entrenar.html"]'
+  );
 
   if (!sesion) {
     barra.hidden = true;
@@ -633,17 +778,33 @@ function actualizarBarraSesionGlobal() {
   }
 }
 
+const btnToggleAddEj = document.getElementById("btn-toggle-add-ej");
+if (btnToggleAddEj) {
+  btnToggleAddEj.addEventListener("click", () => {
+    const form = document.getElementById("form-serie-suelta");
+    if (!form) return;
+    const abrir = form.hidden;
+    form.hidden = !abrir;
+    btnToggleAddEj.setAttribute("aria-expanded", String(abrir));
+    btnToggleAddEj.textContent = abrir ? "Ocultar buscador de ejercicio" : "+ Agregar ejercicio";
+  });
+}
+
 function renderPaginaEntrenar() {
   if (document.body.dataset.page !== "entrenar") return;
 
   const sesion = cargarSesionActiva();
   const card = document.getElementById("ent-tarjeta");
+  const formSuelta = document.getElementById("form-serie-suelta");
+  const btnToggle = document.getElementById("btn-toggle-add-ej");
   const nav = document.getElementById("ent-selector-tarjetas");
   const sinSesion = document.getElementById("ent-sin-sesion");
   const btnFin = document.getElementById("btn-finalizar-entrenar");
 
   if (!sesion || !Array.isArray(sesion.tarjetas) || !sesion.tarjetas.length) {
     if (card) card.hidden = true;
+    if (formSuelta) formSuelta.hidden = true;
+    if (btnToggle) btnToggle.hidden = true;
     if (nav) nav.replaceChildren();
     if (sinSesion) sinSesion.hidden = false;
     if (btnFin) btnFin.hidden = true;
@@ -652,6 +813,7 @@ function renderPaginaEntrenar() {
 
   if (sinSesion) sinSesion.hidden = true;
   if (btnFin) btnFin.hidden = false;
+  if (btnToggle) btnToggle.hidden = false;
   if (card) card.hidden = false;
 
   document.getElementById("ent-grupo-titulo").textContent = sesion.grupoNombre;
@@ -694,15 +856,16 @@ function renderPaginaEntrenar() {
     gif: tarjeta.gif || delCatalogo?.gif || "",
     imagen: tarjeta.imagen || delCatalogo?.imagen || ""
   });
-  mostrarInstruccionesEjercicio(
-    document.getElementById("ent-ej-instrucciones"),
+  configurarInstruccionesPlegables(
+    "ent-btn-ampliar",
+    "ent-ej-instrucciones",
     tarjeta.instruccionesEs || delCatalogo?.instruccionesEs || ""
   );
 
   const listaSeries = document.getElementById("ent-series-lista");
   listaSeries.replaceChildren();
 
-   tarjeta.series.forEach((s, sIdx) => {
+  tarjeta.series.forEach((s, sIdx) => {
     const fila = document.createElement("div");
     fila.className = "serie-fila";
     if (s.hecha) fila.classList.add("hecha");
@@ -813,28 +976,6 @@ function renderPaginaEntrenar() {
     listaSeries.append(fila);
   });
 
-
-    const btnDel = document.createElement("button");
-    btnDel.type = "button";
-    btnDel.className = "btn-del";
-    btnDel.textContent = "×";
-    btnDel.setAttribute("aria-label", `Eliminar serie ${sIdx + 1}`);
-    btnDel.addEventListener("click", () => {
-      const act = cargarSesionActiva();
-      if (!act) return;
-      const quitada = act.tarjetas[indice].series.splice(sIdx, 1)[0];
-      if (quitada?.registroId) {
-        datos.ejercicios = datos.ejercicios.filter((x) => x.id !== quitada.registroId);
-        guardarDatos();
-      }
-      guardarSesionActiva(act);
-      renderPaginaEntrenar();
-    });
-
-    fila.append(tag, inputKg, inputReps, btnOk, btnDel);
-    listaSeries.append(fila);
-  });
-
   actualizarRelojesEntrenar();
   if (!timerInterval) {
     timerInterval = setInterval(actualizarRelojesEntrenar, 250);
@@ -892,23 +1033,42 @@ if (formSerieSuelta) {
 
     const kgVal = document.getElementById("ej-peso").value;
     const repsVal = document.getElementById("ej-reps").value;
-    const kgNum = Number(kgVal || 0);
-    const repsNum = Number(repsVal || 1);
-    const mensajeRecord = evaluarRecordSerie(ej.id, ej.nombre, kgNum, repsNum);
-    const regId = Date.now();
+    const tieneCarga = kgVal !== "" && repsVal !== "";
+    let mensajeRecord = null;
+    const seriesIniciales = [];
 
-    datos.ejercicios.push({
-      id: regId,
-      fecha: sesion.fecha,
-      datasetId: ej.id,
-      nombre: ej.nombre,
-      imagen: ej.imagen,
-      gif: ej.gif,
-      series: 1,
-      numeroSerie: 1,
-      reps: repsNum,
-      peso: kgNum
-    });
+    if (tieneCarga) {
+      const kgNum = Number(kgVal);
+      const repsNum = Number(repsVal);
+      const regId = Date.now();
+      mensajeRecord = evaluarRecordSerie(ej.id, ej.nombre, kgNum, repsNum);
+      datos.ejercicios.push({
+        id: regId,
+        fecha: sesion.fecha,
+        datasetId: ej.id,
+        nombre: ej.nombre,
+        imagen: ej.imagen,
+        gif: ej.gif,
+        series: 1,
+        numeroSerie: 1,
+        reps: repsNum,
+        peso: kgNum
+      });
+      seriesIniciales.push({
+        id: regId,
+        kg: kgVal,
+        reps: repsVal,
+        hecha: true,
+        registroId: regId
+      });
+      pedirPermisoNotificacion();
+      sesion.descansoFinMs = Date.now() + DESCANSO_BASE_MS;
+    } else {
+      seriesIniciales.push(
+        { id: Date.now(), kg: "", reps: "", hecha: false, registroId: null },
+        { id: Date.now() + 1, kg: "", reps: "", hecha: false, registroId: null }
+      );
+    }
 
     sesion.tarjetas.push({
       datasetId: ej.id,
@@ -918,29 +1078,24 @@ if (formSerieSuelta) {
       instruccionesEs: ej.instruccionesEs,
       imagen: ej.imagen,
       gif: ej.gif,
-      series: [
-        {
-          id: regId,
-          kg: kgVal,
-          reps: repsVal,
-          hecha: true,
-          registroId: regId
-        }
-      ]
+      series: seriesIniciales
     });
     sesion.indice = sesion.tarjetas.length - 1;
-    pedirPermisoNotificacion();
-    sesion.descansoFinMs = Date.now() + DESCANSO_BASE_MS;
 
     document.getElementById("ej-peso").value = "";
     document.getElementById("ej-reps").value = "";
+    formSerieSuelta.hidden = true;
+    if (btnToggleAddEj) {
+      btnToggleAddEj.setAttribute("aria-expanded", "false");
+      btnToggleAddEj.textContent = "+ Agregar ejercicio";
+    }
+
     sincronizarGrupoDesdeSesion(sesion);
     guardarSesionActiva(sesion);
     if (mensajeRecord) notificarRecord(mensajeRecord);
     renderPaginaEntrenar();
   });
 }
-
 
 const btnMas15 = document.getElementById("btn-descanso-mas15");
 if (btnMas15) {
@@ -1150,498 +1305,440 @@ function renderGraficoPeso() {
   const plotH = height - pad.top - pad.bottom;
 
   const valores = serie.map((p) => p.kg);
-  let minKg = Math.min(...valores);
-  let maxKg = Math.max(...valores);
-  const margen = Math.max(0.5, (maxKg - minKg) * 0.2);
-  minKg -= margen;
-  maxKg += margen;
-
-  const xPos = (i) =>
-    serie.length === 1 ? pad.left + plotW / 2 : pad.left + (i / (serie.length - 1)) * plotW;
-  const yPos = (kg) =>
-    pad.top + plotH - ((kg - minKg) / (maxKg - minKg)) * plotH;
-
-  ctx.strokeStyle = "rgba(212, 175, 55, 0.25)";
-  ctx.lineWidth = 1;
-  ctx.fillStyle = "#ffffff";
-  ctx.font = "11px system-ui, sans-serif";
-  ctx.textAlign = "right";
-  ctx.textBaseline = "middle";
-
-  for (let i = 0; i <= 2; i++) {
-    const val = minKg + ((maxKg - minKg) * i) / 2;
-    const y = yPos(val);
-    ctx.beginPath();
-    ctx.moveTo(pad.left, y);
-    ctx.lineTo(width - pad.right, y);
-    ctx.stroke();
-    ctx.fillText(val.toFixed(1), pad.left - 6, y);
-  }
-
-  if (serie.length > 1) {
-    ctx.beginPath();
-    serie.forEach((p, i) => {
-      if (i === 0) ctx.moveTo(xPos(i), yPos(p.kg));
-      else ctx.lineTo(xPos(i), yPos(p.kg));
-    });
-    ctx.lineTo(xPos(serie.length - 1), pad.top + plotH);
-    ctx.lineTo(xPos(0), pad.top + plotH);
-    ctx.closePath();
-    ctx.fillStyle = "rgba(212, 175, 55, 0.16)";
-    ctx.fill();
-
-    ctx.beginPath();
-    serie.forEach((p, i) => {
-      if (i === 0) ctx.moveTo(xPos(i), yPos(p.kg));
-      else ctx.lineTo(xPos(i), yPos(p.kg));
-    });
-    ctx.strokeStyle = "#f1d279";
-    ctx.lineWidth = 2.5;
-    ctx.lineJoin = "round";
-    ctx.stroke();
-  }
-
-  serie.forEach((p, i) => {
-    ctx.beginPath();
-    ctx.arc(xPos(i), yPos(p.kg), 4, 0, Math.PI * 2);
-    ctx.fillStyle = "#09090b";
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = "#ffffff";
-    ctx.stroke();
-  });
-
-  const etiquetaCorta = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
-  ctx.fillStyle = "#e4e4e7";
-  ctx.textBaseline = "top";
-  ctx.textAlign = "left";
-  ctx.fillText(etiquetaCorta(String(serie[0].fecha)), pad.left, pad.top + plotH + 8);
-  if (serie.length > 1) {
-    ctx.textAlign = "right";
-    ctx.fillText(
-      etiquetaCorta(String(serie[serie.length - 1].fecha)),
-      width - pad.right,
-      pad.top + plotH + 8
-    );
-  }
+  let minKg = Math.min
+(...valores);
+let maxKg = Math.max(...valores);
+const margen = Math.max(0.5, (maxKg - minKg) * 0.2);
+minKg -= margen;
+maxKg += margen;
+const xPos = (i) =>
+serie.length === 1 ? pad.left + plotW / 2 : pad.left + (i / (serie.length - 1)) * plotW;
+const yPos = (kg) =>
+pad.top + plotH - ((kg - minKg) / (maxKg - minKg)) * plotH;
+ctx.strokeStyle = "rgba(212, 175, 55, 0.25)";
+ctx.lineWidth = 1;
+ctx.fillStyle = "#ffffff";
+ctx.font = "11px system-ui, sans-serif";
+ctx.textAlign = "right";
+ctx.textBaseline = "middle";
+for (let i = 0; i <= 2; i++) {
+const val = minKg + ((maxKg - minKg) * i) / 2;
+const y = yPos(val);
+ctx.beginPath();
+ctx.moveTo(pad.left, y);
+ctx.lineTo(width - pad.right, y);
+ctx.stroke();
+ctx.fillText(val.toFixed(1), pad.left - 6, y);
 }
-
+if (serie.length > 1) {
+ctx.beginPath();
+serie.forEach((p, i) => {
+if (i === 0) ctx.moveTo(xPos(i), yPos(p.kg));
+else ctx.lineTo(xPos(i), yPos(p.kg));
+});
+ctx.lineTo(xPos(serie.length - 1), pad.top + plotH);
+ctx.lineTo(xPos(0), pad.top + plotH);
+ctx.closePath();
+ctx.fillStyle = "rgba(212, 175, 55, 0.16)";
+ctx.fill();
+ctx.beginPath();
+serie.forEach((p, i) => {
+if (i === 0) ctx.moveTo(xPos(i), yPos(p.kg));
+else ctx.lineTo(xPos(i), yPos(p.kg));
+});
+ctx.strokeStyle = "#f1d279";
+ctx.lineWidth = 2.5;
+ctx.lineJoin = "round";
+ctx.stroke();
+}
+serie.forEach((p, i) => {
+ctx.beginPath();
+ctx.arc(xPos(i), yPos(p.kg), 4, 0, Math.PI * 2);
+ctx.fillStyle = "#09090b";
+ctx.fill();
+ctx.lineWidth = 2;
+ctx.strokeStyle = "#ffffff";
+ctx.stroke();
+});
+const etiquetaCorta = (iso) => ${iso.slice(8, 10)}/${iso.slice(5, 7)};
+ctx.fillStyle = "#e4e4e7";
+ctx.textBaseline = "top";
+ctx.textAlign = "left";
+ctx.fillText(etiquetaCorta(String(serie [0].fecha)), pad.left, pad.top + plotH + 8);
+if (serie.length > 1) {
+ctx.textAlign = "right";
+ctx.fillText(
+etiquetaCorta(String(serie[serie.length - 1].fecha)),
+width - pad.right,
+pad.top + plotH + 8
+);
+}
+}
 function render() {
-  const fecha = inputFecha ? inputFecha.value : hoyLocal();
-  const ejsDia = (datos.ejercicios || []).filter((e) => e.fecha === fecha);
-  const comsDia = (datos.comidas || []).filter((c) => c.fecha === fecha);
-  const sesDia = (datos.sesiones || []).filter((s) => s.fecha === fecha);
-
-  const kcal = comsDia.reduce((acc, c) => acc + c.kcal, 0);
-  const prot = comsDia.reduce((acc, c) => acc + c.prot, 0);
-  const series = ejsDia.reduce((acc, e) => acc + Number(e.series || 1), 0);
-  const volTotal = ejsDia.reduce((acc, e) => acc + Number(e.series || 1) * e.reps * e.peso, 0);
-  const pesosOrdenados = [...(datos.pesos || [])].sort(
-    (a, b) => String(b.fecha).localeCompare(String(a.fecha)) || b.id - a.id
-  );
-
-  const setText = (id, text) => {
-    const el = document.getElementById(id);
-    if (el) el.textContent = text;
-  };
-
-  setText("res-kcal", `${Math.round(kcal)} kcal`);
-  setText("res-prot", `${prot.toFixed(1)} g`);
-  setText("res-series", String(series));
-  setText("res-peso", pesosOrdenados.length ? `${pesosOrdenados[0].kg} kg` : "—");
-  setText("com-total-kcal", `${Math.round(kcal)} kcal`);
-  setText("com-total-prot", `${prot.toFixed(1)} g`);
-  setText("ej-total-series", String(series));
-  setText("ej-total-vol", `${Math.round(volTotal)} kg`);
-
-  const listaPeso = document.getElementById("lista-peso");
-  if (listaPeso) {
-    listaPeso.replaceChildren();
-    if (!pesosOrdenados.length) {
-      listaPeso.append(crearItem("Sin registros", "Cargá tu primer peso arriba"));
-    } else {
-      pesosOrdenados.forEach((p) => {
-        listaPeso.append(
-          crearItem(
-            `${p.kg} kg`,
-            `${p.fecha}${p.nota ? " · " + p.nota : ""}`,
-            () => {
-              datos.pesos = datos.pesos.filter((x) => x.id !== p.id);
-              guardarDatos();
-              render();
-            },
-            p.foto || null
-          )
-        );
-      });
-    }
-  }
-
-  const listaSes = document.getElementById("lista-sesiones");
-  if (listaSes) {
-    listaSes.replaceChildren();
-    if (!sesDia.length) {
-      listaSes.append(crearItem("Sin sesiones hoy", "Iniciá un grupo para cronometrar"));
-    } else {
-      sesDia.forEach((s) => {
-        const tope = s.topeAlcanzado ? " (tope 4 h)" : "";
-        listaSes.append(
-          crearItem(
-            s.grupo,
-            `${formatearHora(s.inicioMs)} → ${formatearHora(s.finMs)} · ${formatearDuracion(s.duracionMs)}${tope}`,
-            () => {
-              datos.sesiones = datos.sesiones.filter((x) => x.id !== s.id);
-              guardarDatos();
-              render();
-            }
-          )
-        );
-      });
-    }
-  }
-
-  const listaEj = document.getElementById("lista-ejercicios");
-  if (listaEj) {
-    listaEj.replaceChildren();
-    if (!ejsDia.length) {
-      listaEj.append(crearItem("Sin series hoy", "Usá un grupo o cargá 1 serie suelta"));
-    } else {
-      ejsDia.forEach((e) => {
-        const cantSeries = Number(e.series || 1);
-        const vol = cantSeries * e.reps * e.peso;
-        const etiquetaSerie = e.numeroSerie ? `Serie ${e.numeroSerie}` : `${cantSeries} serie`;
-        listaEj.append(
-          crearItem(
-            e.nombre,
-            `${etiquetaSerie} · ${e.reps} reps · ${e.peso} kg (${vol} kg vol.)`,
-            () => {
-              datos.ejercicios = datos.ejercicios.filter((x) => x.id !== e.id);
-              guardarDatos();
-              render();
-            },
-            e.imagen || e.gif || null
-          )
-        );
-      });
-    }
-  }
-
-  const listaCom = document.getElementById("lista-comidas");
-  if (listaCom) {
-    listaCom.replaceChildren();
-    if (!comsDia.length) {
-      listaCom.append(crearItem("Sin comidas hoy", "Registrá calorías y proteína"));
-    } else {
-      comsDia.forEach((c) => {
-        listaCom.append(
-          crearItem(`${c.momento}: ${c.nombre}`, `${c.kcal} kcal · ${c.prot} g proteína`, () => {
-            datos.comidas = datos.comidas.filter((x) => x.id !== c.id);
-            guardarDatos();
-            render();
-          })
-        );
-      });
-    }
-  }
-
-  renderGrupos();
-  renderBorradorGrupo();
-  renderPaginaEntrenar();
-  actualizarBarraSesionGlobal();
-  renderCalendario();
-  renderGraficoPeso();
+const fecha = inputFecha ? inputFecha.value : hoyLocal();
+const ejsDia = (datos.ejercicios || []).filter((e) => e.fecha === fecha);
+const comsDia = (datos.comidas || []).filter((c) => c.fecha === fecha);
+const sesDia = (datos.sesiones || []).filter((s) => s.fecha === fecha);
+const kcal = comsDia.reduce((acc, c) => acc + c.kcal, 0);
+const prot = comsDia.reduce((acc, c) => acc + c.prot, 0);
+const series = ejsDia.reduce((acc, e) => acc + Number(e.series || 1), 0);
+const volTotal = ejsDia.reduce((acc, e) => acc + Number(e.series || 1) * e.reps * e.peso, 0);
+const pesosOrdenados = [...(datos.pesos || [])].sort(
+(a, b) => String(b.fecha).localeCompare(String(a.fecha)) || b.id - a.id
+);
+const setText = (id, text) => {
+const el = document.getElementById(id);
+if (el) el.textContent = text;
+};
+setText("res-kcal", ${Math.round(kcal)} kcal);
+setText("res-prot", ${prot.toFixed(1)} g);
+setText("res-series", String(series));
+setText("res-peso", pesosOrdenados.length ? ${pesosOrdenados[0].kg} kg : "—");
+setText("com-total-kcal", ${Math.round(kcal)} kcal);
+setText("com-total-prot", ${prot.toFixed(1)} g);
+setText("ej-total-series", String(series));
+setText("ej-total-vol", ${Math.round(volTotal)} kg);
+const listaPeso = document.getElementById("lista-peso");
+if (listaPeso) {
+listaPeso.replaceChildren();
+if (!pesosOrdenados.length) {
+listaPeso.append(crearItem("Sin registros", "Cargá tu primer peso arriba"));
+} else {
+pesosOrdenados.forEach((p) => {
+listaPeso.append(
+crearItem(
+${p.kg} kg,
+${p.fecha}${p.nota ? " · " + p.nota : ""},
+() => {
+datos.pesos = datos.pesos.filter((x) => x.id !== p.id);
+guardarDatos();
+render();
+},
+p.foto || null
+)
+);
+});
 }
-
+}
+const listaSes = document.getElementById("lista-sesiones");
+if (listaSes) {
+listaSes.replaceChildren();
+if (!sesDia.length) {
+listaSes.append(crearItem("Sin sesiones hoy", "Iniciá un grupo para cronometrar"));
+} else {
+sesDia.forEach((s) => {
+const tope = s.topeAlcanzado ? " (tope 4 h)" : "";
+listaSes.append(
+crearItem(
+s.grupo,
+${formatearHora(s.inicioMs)} → ${formatearHora(s.finMs)} · ${formatearDuracion(s.duracionMs)}${tope},
+() => {
+datos.sesiones = datos.sesiones.filter((x) => x.id !== s.id);
+guardarDatos();
+render();
+}
+)
+);
+});
+}
+}
+const listaEj = document.getElementById("lista-ejercicios");
+if (listaEj) {
+listaEj.replaceChildren();
+if (!ejsDia.length) {
+listaEj.append(crearItem("Sin series hoy", "Iniciá un grupo para cargar series"));
+} else {
+ejsDia.forEach((e) => {
+const cantSeries = Number(e.series || 1);
+const vol = cantSeries * e.reps * e.peso;
+const etiquetaSerie = e.numeroSerie ? Serie ${e.numeroSerie} : ${cantSeries} serie;
+listaEj.append(
+crearItem(
+e.nombre,
+${etiquetaSerie} · ${e.reps} reps · ${e.peso} kg (${vol} kg vol.),
+() => {
+datos.ejercicios = datos.ejercicios.filter((x) => x.id !== e.id);
+guardarDatos();
+render();
+},
+e.imagen || e.gif || null
+)
+);
+});
+}
+}
+const listaCom = document.getElementById("lista-comidas");
+if (listaCom) {
+listaCom.replaceChildren();
+if (!comsDia.length) {
+listaCom.append(crearItem("Sin comidas hoy", "Registrá calorías y proteína"));
+} else {
+comsDia.forEach((c) => {
+listaCom.append(
+crearItem(${c.momento}: ${c.nombre}, ${c.kcal} kcal · ${c.prot} g proteína, () => {
+datos.comidas = datos.comidas.filter((x) => x.id !== c.id);
+guardarDatos();
+render();
+})
+);
+});
+}
+}
+renderGrupos();
+renderBorradorGrupo();
+renderPaginaEntrenar();
+actualizarBarraSesionGlobal();
+renderCalendario();
+renderGraficoPeso();
+}
 if (inputFecha) {
-  inputFecha.addEventListener("change", () => {
-    sessionStorage.setItem(FECHA_KEY, inputFecha.value);
-    mesVisible = new Date(
-      Number(inputFecha.value.slice(0, 4)),
-      Number(inputFecha.value.slice(5, 7)) - 1,
-      1
-    );
-    render();
-  });
+inputFecha.addEventListener("change", () => {
+sessionStorage.setItem(FECHA_KEY, inputFecha.value);
+mesVisible = new Date(
+Number(inputFecha.value.slice(0, 4)),
+Number(inputFecha.value.slice(5, 7)) - 1,
+1
+);
+render();
+});
 }
-
 const calPrev = document.getElementById("cal-prev");
 const calNext = document.getElementById("cal-next");
 if (calPrev) {
-  calPrev.addEventListener("click", () => {
-    mesVisible = new Date(mesVisible.getFullYear(), mesVisible.getMonth() - 1, 1);
-    renderCalendario();
-  });
+calPrev.addEventListener("click", () => {
+mesVisible = new Date(mesVisible.getFullYear(), mesVisible.getMonth() - 1, 1);
+renderCalendario();
+});
 }
 if (calNext) {
-  calNext.addEventListener("click", () => {
-    mesVisible = new Date(mesVisible.getFullYear(), mesVisible.getMonth() + 1, 1);
-    renderCalendario();
-  });
+calNext.addEventListener("click", () => {
+mesVisible = new Date(mesVisible.getFullYear(), mesVisible.getMonth() + 1, 1);
+renderCalendario();
+});
 }
-
 const grpCat = document.getElementById("grp-categoria");
 const grpEq = document.getElementById("grp-equipment");
 function actualizarComboGrupo() {
-  refrescarListaEjercicios("grp");
+refrescarListaEjercicios("grp");
 }
 if (grpCat) grpCat.addEventListener("change", actualizarComboGrupo);
 if (grpEq) grpEq.addEventListener("change", actualizarComboGrupo);
-
 const ejCat = document.getElementById("ej-categoria");
 const ejEq = document.getElementById("ej-equipment");
 function actualizarComboEjercicio() {
-  refrescarListaEjercicios("ej");
+refrescarListaEjercicios("ej");
 }
 if (ejCat) ejCat.addEventListener("change", actualizarComboEjercicio);
 if (ejEq) ejEq.addEventListener("change", actualizarComboEjercicio);
-
 const grpSelect = document.getElementById("grp-ej-select");
 if (grpSelect) {
-  grpSelect.addEventListener("change", () => {
-    const ej = catalogo.find((e) => e.id === grpSelect.value);
-    mostrarMediaEjercicio(document.getElementById("grp-ej-preview"), ej);
-    mostrarInstruccionesEjercicio(
-      document.getElementById("grp-ej-instrucciones"),
-      ej?.instruccionesEs
-    );
-  });
+grpSelect.addEventListener("change", () => {
+const ej = catalogo.find((e) => e.id === grpSelect.value);
+mostrarMediaEjercicio(document.getElementById("grp-ej-preview"), ej);
+configurarInstruccionesPlegables(
+"grp-btn-ampliar",
+"grp-ej-instrucciones",
+ej?.instruccionesEs || ""
+);
+});
 }
-
 const ejSelect = document.getElementById("ej-select");
 if (ejSelect) {
-  ejSelect.addEventListener("change", () => {
-    const ej = catalogo.find((e) => e.id === ejSelect.value);
-    mostrarMediaEjercicio(document.getElementById("ej-preview"), ej);
-    mostrarInstruccionesEjercicio(
-      document.getElementById("ej-instrucciones"),
-      ej?.instruccionesEs
-    );
-  });
+ejSelect.addEventListener("change", () => {
+const ej = catalogo.find((e) => e.id === ejSelect.value);
+mostrarMediaEjercicio(document.getElementById("ej-preview"), ej);
+configurarInstruccionesPlegables(
+"ej-btn-ampliar",
+"ej-instrucciones",
+ej?.instruccionesEs || ""
+);
+});
 }
-
 const btnAddEjGrupo = document.getElementById("btn-add-ej-grupo");
 if (btnAddEjGrupo) {
-  btnAddEjGrupo.addEventListener("click", () => {
-    const sel = document.getElementById("grp-ej-select");
-    const ej = catalogo.find((e) => e.id === sel.value);
-    if (!ej) return;
-    borradorGrupo.push({
-      datasetId: ej.id,
-      nombre: ej.nombre,
-      categoria: ej.categoria,
-      equipo: ej.equipo,
-      instruccionesEs: ej.instruccionesEs,
-      imagen: ej.imagen,
-      gif: ej.gif
-    });
-    sel.value = "";
-    mostrarMediaEjercicio(document.getElementById("grp-ej-preview"), null);
-    mostrarInstruccionesEjercicio(document.getElementById("grp-ej-instrucciones"), "");
-    renderBorradorGrupo();
-  });
+btnAddEjGrupo.addEventListener("click", () => {
+const sel = document.getElementById("grp-ej-select");
+const ej = catalogo.find((e) => e.id === sel.value);
+if (!ej) return;
+borradorGrupo.push({
+datasetId: ej.id,
+nombre: ej.nombre,
+categoria: ej.categoria,
+equipo: ej.equipo,
+instruccionesEs: ej.instruccionesEs,
+imagen: ej.imagen,
+gif: ej.gif,
+seriesDefecto: 2
+});
+sel.value = "";
+mostrarMediaEjercicio(document.getElementById("grp-ej-preview"), null);
+configurarInstruccionesPlegables("grp-btn-ampliar", "grp-ej-instrucciones", "");
+renderBorradorGrupo();
+});
 }
-
 const formGrupo = document.getElementById("form-grupo");
 if (formGrupo) {
-  formGrupo.addEventListener("submit", (e) => {
-    e.preventDefault();
-    const nombreGrupo = document.getElementById("grupo-nombre").value.trim();
-    const sel = document.getElementById("grp-ej-select");
-    const pendiente = catalogo.find((item) => item.id === sel.value);
-    if (pendiente) {
-      borradorGrupo.push({
-        datasetId: pendiente.id,
-        nombre: pendiente.nombre,
-        categoria: pendiente.categoria,
-        equipo: pendiente.equipo,
-        instruccionesEs: pendiente.instruccionesEs,
-        imagen: pendiente.imagen,
-        gif: pendiente.gif
-      });
-    }
-    if (!nombreGrupo || !borradorGrupo.length) return;
-    datos.grupos.push({
-      id: Date.now(),
-      nombre: nombreGrupo,
-      ejercicios: [...borradorGrupo]
-    });
-    borradorGrupo = [];
-    e.target.reset();
-    actualizarComboGrupo();
-    guardarDatos();
-    render();
-  });
+formGrupo.addEventListener("submit", (e) => {
+e.preventDefault();
+const nombreGrupo = document.getElementById("grupo-nombre").value.trim();
+const sel = document.getElementById("grp-ej-select");
+const pendiente = catalogo.find((item) => item.id === sel.value);
+if (pendiente) {
+borradorGrupo.push({
+datasetId: pendiente.id,
+nombre: pendiente.nombre,
+categoria: pendiente.categoria,
+equipo: pendiente.equipo,
+instruccionesEs: pendiente.instruccionesEs,
+imagen: pendiente.imagen,
+gif: pendiente.gif,
+seriesDefecto: 2
+});
 }
-
+if (!nombreGrupo || !borradorGrupo.length) return;
+datos.grupos.push({
+id: Date.now(),
+nombre: nombreGrupo,
+ejercicios: [...borradorGrupo]
+});
+borradorGrupo = [];
+e.target.reset();
+actualizarComboGrupo();
+guardarDatos();
+render();
+});
+}
 const MENSAJES_PESO = {
-  bajar: [
-    "Gran paso: la constancia diaria se nota en los números.",
-    "Bajaste respecto al control anterior; seguí firme con tus hábitos.",
-    "Excelente trabajo, cada registro suma en la dirección que buscás.",
-    "Se nota el esfuerzo en tus comidas y entrenamientos. ¡A seguir así!",
-    "Progreso real y medido: mantené el ritmo sin apuro."
-  ],
-  subir: [
-    "Subiste frente al último pesaje: buen dato para ajustar o sostener tu plan.",
-    "Un número más alto también es información útil; seguí entrenando con foco.",
-    "El cuerpo cambia día a día por agua, glucógeno y carga. Mantené la constancia.",
-    "Buen registro: si buscás ganar masa vas por buen camino, y si no, ajustás mañana.",
-    "Lo importante es no cortar el seguimiento. Seguí sumando días cumplidos."
-  ],
-  igual: [
-    "Peso estable respecto al control anterior: señal de equilibrio y control.",
-    "Te mantuviste exacto; la estabilidad también demuestra disciplina.",
-    "Sin saltos bruscos: tu rutina viene sosteniendo una base muy pareja.",
-    "Mismo número que la última vez, excelente punto de partida para el próximo ajuste.",
-    "Constancia total: sostener el peso también es parte del progreso."
-  ]
+bajar: [
+"Gran paso: la constancia diaria se nota en los números.",
+"Bajaste respecto al control anterior; seguí firme con tus hábitos.",
+"Excelente trabajo, cada registro suma en la dirección que buscás.",
+"Se nota el esfuerzo en tus comidas y entrenamientos. ¡A seguir así!",
+"Progreso real y medido: mantené el ritmo sin apuro."
+],
+subir: [
+"Subiste frente al último pesaje: buen dato para ajustar o sostener tu plan.",
+"Un número más alto también es información útil; seguí entrenando con foco.",
+"El cuerpo cambia día a día por agua, glucógeno y carga. Mantené la constancia.",
+"Buen registro: si buscás ganar masa vas por buen camino, y si no, ajustás mañana.",
+"Lo importante es no cortar el seguimiento. Seguí sumando días cumplidos."
+],
+igual: [
+"Peso estable respecto al control anterior: señal de equilibrio y control.",
+"Te mantuviste exacto; la estabilidad también demuestra disciplina.",
+"Sin saltos bruscos: tu rutina viene sosteniendo una base muy pareja.",
+"Mismo número que la última vez, excelente punto de partida para el próximo ajuste.",
+"Constancia total: sostener el peso también es parte del progreso."
+]
 };
-
 function elegirAleatorio(lista) {
-  return lista[Math.floor(Math.random() * lista.length)];
+return lista[Math.floor(Math.random() * lista.length)];
 }
-
 async function registrarPesoYMostrarFeedback(fecha, kg, nota, archivoFoto) {
-  const foto = await comprimirFoto(archivoFoto);
-  const nuevo = {
-    id: Date.now(),
-    fecha,
-    kg: Number(kg),
-    nota: String(nota || "").trim(),
-    foto
-  };
-  datos.pesos.push(nuevo);
-  if (!guardarDatos()) {
-    nuevo.foto = null;
-    guardarDatos();
-  }
-  render();
-
-  const ordenados = [...datos.pesos].sort(
-    (a, b) => String(a.fecha).localeCompare(String(b.fecha)) || a.id - b.id
-  );
-  const idx = ordenados.findIndex((p) => p.id === nuevo.id);
-  const anterior = idx > 0 ? ordenados[idx - 1] : null;
-
-  let diffTexto = `Primer registro: ${nuevo.kg.toFixed(1)} kg`;
-  let mensaje = elegirAleatorio(MENSAJES_PESO.igual);
-
-  if (anterior) {
-    const diff = Number((nuevo.kg - Number(anterior.kg)).toFixed(1));
-    if (diff < 0) {
-      diffTexto = `Bajaste ${Math.abs(diff).toFixed(1)} kg (anterior: ${Number(anterior.kg).toFixed(1)} kg)`;
-      mensaje = elegirAleatorio(MENSAJES_PESO.bajar);
-    } else if (diff > 0) {
-      diffTexto = `Subiste ${diff.toFixed(1)} kg (anterior: ${Number(anterior.kg).toFixed(1)} kg)`;
-      mensaje = elegirAleatorio(MENSAJES_PESO.subir);
-    } else {
-      diffTexto = `Te mantuviste en ${nuevo.kg.toFixed(1)} kg`;
-      mensaje = elegirAleatorio(MENSAJES_PESO.igual);
-    }
-  }
-
-  const modal = document.getElementById("modal-peso");
-  const vistaForm = document.getElementById("modal-vista-form");
-  const vistaFeedback = document.getElementById("modal-vista-feedback");
-  if (!modal || !vistaForm || !vistaFeedback) return;
-
-  document.getElementById("modal-diff").textContent = diffTexto;
-  document.getElementById("modal-mensaje").textContent = mensaje;
-  vistaForm.hidden = true;
-  vistaFeedback.hidden = false;
-  modal.hidden = false;
+const foto = await comprimirFoto(archivoFoto);
+const nuevo = {
+id: Date.now(),
+fecha,
+kg: Number(kg),
+nota: String(nota || "").trim(),
+foto
+};
+datos.pesos.push(nuevo);
+if (!guardarDatos()) {
+nuevo.foto = null;
+guardarDatos();
 }
-
+render();
+const ordenados = [...datos.pesos].sort(
+(a, b) => String(a.fecha).localeCompare(String(b.fecha)) || a.id - b.id
+);
+const idx = ordenados.findIndex((p) => p.id === nuevo.id);
+const anterior = idx > 0 ? ordenados[idx - 1] : null;
+let diffTexto = Primer registro: ${nuevo.kg.toFixed(1)} kg;
+let mensaje = elegirAleatorio(MENSAJES_PESO.igual);
+if (anterior) {
+const diff = Number((nuevo.kg - Number(anterior.kg)).toFixed(1));
+if (diff < 0) {
+diffTexto = Bajaste ${Math.abs(diff).toFixed(1)} kg (anterior: ${Number(anterior.kg).toFixed(1)} kg);
+mensaje = elegirAleatorio(MENSAJES_PESO.bajar);
+} else if (diff > 0) {
+diffTexto = Subiste ${diff.toFixed(1)} kg (anterior: ${Number(anterior.kg).toFixed(1)} kg);
+mensaje = elegirAleatorio(MENSAJES_PESO.subir);
+} else {
+diffTexto = Te mantuviste en ${nuevo.kg.toFixed(1)} kg;
+mensaje = elegirAleatorio(MENSAJES_PESO.igual);
+}
+}
+const modal = document.getElementById("modal-peso");
+const vistaForm = document.getElementById("modal-vista-form");
+const vistaFeedback = document.getElementById("modal-vista-feedback");
+if (!modal || !vistaForm || !vistaFeedback) return;
+document.getElementById("modal-diff").textContent = diffTexto;
+document.getElementById("modal-mensaje").textContent = mensaje;
+vistaForm.hidden = true;
+vistaFeedback.hidden = false;
+modal.hidden = false;
+}
 const formPeso = document.getElementById("form-peso");
 if (formPeso) {
-  formPeso.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const kg = document.getElementById("peso-kg").value;
-    const nota = document.getElementById("peso-nota").value;
-    const foto = document.getElementById("peso-foto").files[0] || null;
-    e.target.reset();
-    await registrarPesoYMostrarFeedback(inputFecha.value, kg, nota, foto);
-  });
+formPeso.addEventListener("submit", async (e) => {
+e.preventDefault();
+const kg = document.getElementById("peso-kg").value;
+const nota = document.getElementById("peso-nota").value;
+const foto = document.getElementById("peso-foto").files [0] || null;
+e.target.reset();
+await registrarPesoYMostrarFeedback(inputFecha.value, kg, nota, foto);
+});
 }
-
-const formEjercicio = document.getElementById("form-ejercicio");
-if (formEjercicio) {
-  formEjercicio.addEventListener("submit", (e) => {
-    e.preventDefault();
-    const ej = catalogo.find((item) => item.id === document.getElementById("ej-select").value);
-    if (!ej) return;
-    datos.ejercicios.push({
-      id: Date.now(),
-      fecha: inputFecha.value,
-      datasetId: ej.id,
-      nombre: ej.nombre,
-      imagen: ej.imagen,
-      gif: ej.gif,
-      series: 1,
-      reps: Number(document.getElementById("ej-reps").value),
-      peso: Number(document.getElementById("ej-peso").value)
-    });
-    document.getElementById("ej-reps").value = "";
-    document.getElementById("ej-peso").value = "";
-    guardarDatos();
-    render();
-  });
-}
-
 const formComida = document.getElementById("form-comida");
 if (formComida) {
-  formComida.addEventListener("submit", (e) => {
-    e.preventDefault();
-    datos.comidas.push({
-      id: Date.now(),
-      fecha: inputFecha.value,
-      momento: document.getElementById("com-momento").value,
-      nombre: document.getElementById("com-nombre").value.trim(),
-      kcal: Number(document.getElementById("com-kcal").value),
-      prot: Number(document.getElementById("com-prot").value)
-    });
-    e.target.reset();
-    guardarDatos();
-    render();
-  });
+formComida.addEventListener("submit", (e) => {
+e.preventDefault();
+datos.comidas.push({
+id: Date.now(),
+fecha: inputFecha.value,
+momento: document.getElementById("com-momento").value,
+nombre: document.getElementById("com-nombre").value.trim(),
+kcal: Number(document.getElementById("com-kcal").value),
+prot: Number(document.getElementById("com-prot").value)
+});
+e.target.reset();
+guardarDatos();
+render();
+});
 }
-
+asegurarPlanesPorDefecto();
 window.addEventListener("resize", renderGraficoPeso);
 render();
 cargarCatalogo();
-
 const modalPeso = document.getElementById("modal-peso");
 if (modalPeso && document.body.dataset.page === "home") {
-  const hoy = hoyLocal();
-  const tienePesoHoy = (datos.pesos || []).some((p) => p.fecha === hoy);
-  if (!tienePesoHoy) {
-    document.getElementById("modal-vista-form").hidden = false;
-    document.getElementById("modal-vista-feedback").hidden = true;
-    modalPeso.hidden = false;
-  }
-
-  document.getElementById("modal-skip").addEventListener("click", () => {
-    modalPeso.hidden = true;
-  });
-
-  document.getElementById("modal-cerrar").addEventListener("click", () => {
-    modalPeso.hidden = true;
-  });
-
-  document.getElementById("form-peso-modal").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const kg = document.getElementById("modal-peso-kg").value;
-    const nota = document.getElementById("modal-peso-nota").value;
-    const foto = document.getElementById("modal-peso-foto").files[0] || null;
-    e.target.reset();
-    await registrarPesoYMostrarFeedback(hoyLocal(), kg, nota, foto);
-  });
+const hoy = hoyLocal();
+const tienePesoHoy = (datos.pesos || []).some((p) => p.fecha === hoy);
+if (!tienePesoHoy) {
+document.getElementById("modal-vista-form").hidden = false;
+document.getElementById("modal-vista-feedback").hidden = true;
+modalPeso.hidden = false;
 }
-
+document.getElementById("modal-skip").addEventListener("click", () => {
+modalPeso.hidden = true;
+});
+document.getElementById("modal-cerrar").addEventListener("click", () => {
+modalPeso.hidden = true;
+});
+document.getElementById("form-peso-modal").addEventListener("submit", async (e) => {
+e.preventDefault();
+const kg = document.getElementById("modal-peso-kg").value;
+const nota = document.getElementById("modal-peso-nota").value;
+const foto = document.getElementById("modal-peso-foto").files [0] || null;
+e.target.reset();
+await registrarPesoYMostrarFeedback(hoyLocal(), kg, nota, foto);
+});
+}
 if ("serviceWorker" in navigator) {
-  window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js").catch((err) => {
-      console.error("Error al registrar el service worker:", err);
-    });
-  });
+window.addEventListener("load", () => {
+navigator.serviceWorker.register("./sw.js").catch((err) => {
+console.error("Error al registrar el service worker:", err);
+});
+});
 }
