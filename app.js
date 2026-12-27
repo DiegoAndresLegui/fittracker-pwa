@@ -777,7 +777,6 @@ function actualizarBarraSesionGlobal() {
     barraGlobalInterval = setInterval(actualizarBarraSesionGlobal, 1000);
   }
 }
-
 const btnToggleAddEj = document.getElementById("btn-toggle-add-ej");
 if (btnToggleAddEj) {
   btnToggleAddEj.addEventListener("click", () => {
@@ -1305,440 +1304,479 @@ function renderGraficoPeso() {
   const plotH = height - pad.top - pad.bottom;
 
   const valores = serie.map((p) => p.kg);
-  let minKg = Math.min
-(...valores);
-let maxKg = Math.max(...valores);
-const margen = Math.max(0.5, (maxKg - minKg) * 0.2);
-minKg -= margen;
-maxKg += margen;
-const xPos = (i) =>
-serie.length === 1 ? pad.left + plotW / 2 : pad.left + (i / (serie.length - 1)) * plotW;
-const yPos = (kg) =>
-pad.top + plotH - ((kg - minKg) / (maxKg - minKg)) * plotH;
-ctx.strokeStyle = "rgba(212, 175, 55, 0.25)";
-ctx.lineWidth = 1;
-ctx.fillStyle = "#ffffff";
-ctx.font = "11px system-ui, sans-serif";
-ctx.textAlign = "right";
-ctx.textBaseline = "middle";
-for (let i = 0; i <= 2; i++) {
-const val = minKg + ((maxKg - minKg) * i) / 2;
-const y = yPos(val);
-ctx.beginPath();
-ctx.moveTo(pad.left, y);
-ctx.lineTo(width - pad.right, y);
-ctx.stroke();
-ctx.fillText(val.toFixed(1), pad.left - 6, y);
+  let minKg = Math.min(...valores);
+  let maxKg = Math.max(...valores);
+  const margen = Math.max(0.5, (maxKg - minKg) * 0.2);
+  minKg -= margen;
+  maxKg += margen;
+
+  const xPos = (i) =>
+    serie.length === 1 ? pad.left + plotW / 2 : pad.left + (i / (serie.length - 1)) * plotW;
+  const yPos = (kg) =>
+    pad.top + plotH - ((kg - minKg) / (maxKg - minKg)) * plotH;
+
+  ctx.strokeStyle = "rgba(212, 175, 55, 0.25)";
+  ctx.lineWidth = 1;
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "11px system-ui, sans-serif";
+  ctx.textAlign = "right";
+  ctx.textBaseline = "middle";
+
+  for (let i = 0; i <= 2; i++) {
+    const val = minKg + ((maxKg - minKg) * i) / 2;
+    const y = yPos(val);
+    ctx.beginPath();
+    ctx.moveTo(pad.left, y);
+    ctx.lineTo(width - pad.right, y);
+    ctx.stroke();
+    ctx.fillText(val.toFixed(1), pad.left - 6, y);
+  }
+
+  if (serie.length > 1) {
+    ctx.beginPath();
+    serie.forEach((p, i) => {
+      if (i === 0) ctx.moveTo(xPos(i), yPos(p.kg));
+      else ctx.lineTo(xPos(i), yPos(p.kg));
+    });
+    ctx.lineTo(xPos(serie.length - 1), pad.top + plotH);
+    ctx.lineTo(xPos(0), pad.top + plotH);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(212, 175, 55, 0.16)";
+    ctx.fill();
+
+    ctx.beginPath();
+    serie.forEach((p, i) => {
+      if (i === 0) ctx.moveTo(xPos(i), yPos(p.kg));
+      else ctx.lineTo(xPos(i), yPos(p.kg));
+    });
+    ctx.strokeStyle = "#f1d279";
+    ctx.lineWidth = 2.5;
+    ctx.lineJoin = "round";
+    ctx.stroke();
+  }
+
+  serie.forEach((p, i) => {
+    ctx.beginPath();
+    ctx.arc(xPos(i), yPos(p.kg), 4, 0, Math.PI * 2);
+    ctx.fillStyle = "#09090b";
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = "#ffffff";
+    ctx.stroke();
+  });
+
+  const etiquetaCorta = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+  ctx.fillStyle = "#e4e4e7";
+  ctx.textBaseline = "top";
+  ctx.textAlign = "left";
+  ctx.fillText(etiquetaCorta(String(serie[0].fecha)), pad.left, pad.top + plotH + 8);
+  if (serie.length > 1) {
+    ctx.textAlign = "right";
+    ctx.fillText(
+      etiquetaCorta(String(serie[serie.length - 1].fecha)),
+      width - pad.right,
+      pad.top + plotH + 8
+    );
+  }
 }
-if (serie.length > 1) {
-ctx.beginPath();
-serie.forEach((p, i) => {
-if (i === 0) ctx.moveTo(xPos(i), yPos(p.kg));
-else ctx.lineTo(xPos(i), yPos(p.kg));
-});
-ctx.lineTo(xPos(serie.length - 1), pad.top + plotH);
-ctx.lineTo(xPos(0), pad.top + plotH);
-ctx.closePath();
-ctx.fillStyle = "rgba(212, 175, 55, 0.16)";
-ctx.fill();
-ctx.beginPath();
-serie.forEach((p, i) => {
-if (i === 0) ctx.moveTo(xPos(i), yPos(p.kg));
-else ctx.lineTo(xPos(i), yPos(p.kg));
-});
-ctx.strokeStyle = "#f1d279";
-ctx.lineWidth = 2.5;
-ctx.lineJoin = "round";
-ctx.stroke();
-}
-serie.forEach((p, i) => {
-ctx.beginPath();
-ctx.arc(xPos(i), yPos(p.kg), 4, 0, Math.PI * 2);
-ctx.fillStyle = "#09090b";
-ctx.fill();
-ctx.lineWidth = 2;
-ctx.strokeStyle = "#ffffff";
-ctx.stroke();
-});
-const etiquetaCorta = (iso) => ${iso.slice(8, 10)}/${iso.slice(5, 7)};
-ctx.fillStyle = "#e4e4e7";
-ctx.textBaseline = "top";
-ctx.textAlign = "left";
-ctx.fillText(etiquetaCorta(String(serie [0].fecha)), pad.left, pad.top + plotH + 8);
-if (serie.length > 1) {
-ctx.textAlign = "right";
-ctx.fillText(
-etiquetaCorta(String(serie[serie.length - 1].fecha)),
-width - pad.right,
-pad.top + plotH + 8
-);
-}
-}
+
 function render() {
-const fecha = inputFecha ? inputFecha.value : hoyLocal();
-const ejsDia = (datos.ejercicios || []).filter((e) => e.fecha === fecha);
-const comsDia = (datos.comidas || []).filter((c) => c.fecha === fecha);
-const sesDia = (datos.sesiones || []).filter((s) => s.fecha === fecha);
-const kcal = comsDia.reduce((acc, c) => acc + c.kcal, 0);
-const prot = comsDia.reduce((acc, c) => acc + c.prot, 0);
-const series = ejsDia.reduce((acc, e) => acc + Number(e.series || 1), 0);
-const volTotal = ejsDia.reduce((acc, e) => acc + Number(e.series || 1) * e.reps * e.peso, 0);
-const pesosOrdenados = [...(datos.pesos || [])].sort(
-(a, b) => String(b.fecha).localeCompare(String(a.fecha)) || b.id - a.id
-);
-const setText = (id, text) => {
-const el = document.getElementById(id);
-if (el) el.textContent = text;
-};
-setText("res-kcal", ${Math.round(kcal)} kcal);
-setText("res-prot", ${prot.toFixed(1)} g);
-setText("res-series", String(series));
-setText("res-peso", pesosOrdenados.length ? ${pesosOrdenados[0].kg} kg : "—");
-setText("com-total-kcal", ${Math.round(kcal)} kcal);
-setText("com-total-prot", ${prot.toFixed(1)} g);
-setText("ej-total-series", String(series));
-setText("ej-total-vol", ${Math.round(volTotal)} kg);
-const listaPeso = document.getElementById("lista-peso");
-if (listaPeso) {
-listaPeso.replaceChildren();
-if (!pesosOrdenados.length) {
-listaPeso.append(crearItem("Sin registros", "Cargá tu primer peso arriba"));
-} else {
-pesosOrdenados.forEach((p) => {
-listaPeso.append(
-crearItem(
-${p.kg} kg,
-${p.fecha}${p.nota ? " · " + p.nota : ""},
-() => {
-datos.pesos = datos.pesos.filter((x) => x.id !== p.id);
-guardarDatos();
-render();
-},
-p.foto || null
-)
-);
-});
+  const fecha = inputFecha ? inputFecha.value : hoyLocal();
+  const ejsDia = (datos.ejercicios || []).filter((e) => e.fecha === fecha);
+  const comsDia = (datos.comidas || []).filter((c) => c.fecha === fecha);
+  const sesDia = (datos.sesiones || []).filter((s) => s.fecha === fecha);
+
+  const kcal = comsDia.reduce((acc, c) => acc + c.kcal, 0);
+  const prot = comsDia.reduce((acc, c) => acc + c.prot, 0);
+  const series = ejsDia.reduce((acc, e) => acc + Number(e.series || 1), 0);
+  const volTotal = ejsDia.reduce((acc, e) => acc + Number(e.series || 1) * e.reps * e.peso, 0);
+  const pesosOrdenados = [...(datos.pesos || [])].sort(
+    (a, b) => String(b.fecha).localeCompare(String(a.fecha)) || b.id - a.id
+  );
+
+  const setText = (id, text) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text;
+  };
+
+  setText("res-kcal", `${Math.round(kcal)} kcal`);
+  setText("res-prot", `${prot.toFixed(1)} g`);
+  setText("res-series", String(series));
+  setText("res-peso", pesosOrdenados.length ? `${pesosOrdenados[0].kg} kg` : "—");
+  setText("com-total-kcal", `${Math.round(kcal)} kcal`);
+  setText("com-total-prot", `${prot.toFixed(1)} g`);
+  setText("ej-total-series", String(series));
+  setText("ej-total-vol", `${Math.round(volTotal)} kg`);
+
+  const listaPeso = document.getElementById("lista-peso");
+  if (listaPeso) {
+    listaPeso.replaceChildren();
+    if (!pesosOrdenados.length) {
+      listaPeso.append(crearItem("Sin registros", "Cargá tu primer peso arriba"));
+    } else {
+      pesosOrdenados.forEach((p) => {
+        listaPeso.append(
+          crearItem(
+            `${p.kg} kg`,
+            `${p.fecha}${p.nota ? " · " + p.nota : ""}`,
+            () => {
+              datos.pesos = datos.pesos.filter((x) => x.id !== p.id);
+              guardarDatos();
+              render();
+            },
+            p.foto || null
+          )
+        );
+      });
+    }
+  }
+
+  const listaSes = document.getElementById("lista-sesiones");
+  if (listaSes) {
+    listaSes.replaceChildren();
+    if (!sesDia.length) {
+      listaSes.append(crearItem("Sin sesiones hoy", "Iniciá un grupo para cronometrar"));
+    } else {
+      sesDia.forEach((s) => {
+        const tope = s.topeAlcanzado ? " (tope 4 h)" : "";
+        listaSes.append(
+          crearItem(
+            s.grupo,
+            `${formatearHora(s.inicioMs)} → ${formatearHora(s.finMs)} · ${formatearDuracion(s.duracionMs)}${tope}`,
+            () => {
+              datos.sesiones = datos.sesiones.filter((x) => x.id !== s.id);
+              guardarDatos();
+              render();
+            }
+          )
+        );
+      });
+    }
+  }
+
+  const listaEj = document.getElementById("lista-ejercicios");
+  if (listaEj) {
+    listaEj.replaceChildren();
+    if (!ejsDia.length) {
+      listaEj.append(crearItem("Sin series hoy", "Iniciá un grupo para cargar series"));
+    } else {
+      ejsDia.forEach((e) => {
+        const cantSeries = Number(e.series || 1);
+        const vol = cantSeries * e.reps * e.peso;
+        const etiquetaSerie = e.numeroSerie ? `Serie ${e.numeroSerie}` : `${cantSeries} serie`;
+        listaEj.append(
+          crearItem(
+            e.nombre,
+            `${etiquetaSerie} · ${e.reps} reps · ${e.peso} kg (${vol} kg vol.)`,
+            () => {
+              datos.ejercicios = datos.ejercicios.filter((x) => x.id !== e.id);
+              guardarDatos();
+              render();
+            },
+            e.imagen || e.gif || null
+          )
+        );
+      });
+    }
+  }
+
+  const listaCom = document.getElementById("lista-comidas");
+  if (listaCom) {
+    listaCom.replaceChildren();
+    if (!comsDia.length) {
+      listaCom.append(crearItem("Sin comidas hoy", "Registrá calorías y proteína"));
+    } else {
+      comsDia.forEach((c) => {
+        listaCom.append(
+          crearItem(`${c.momento}: ${c.nombre}`, `${c.kcal} kcal · ${c.prot} g proteína`, () => {
+            datos.comidas = datos.comidas.filter((x) => x.id !== c.id);
+            guardarDatos();
+            render();
+          })
+        );
+      });
+    }
+  }
+
+  renderGrupos();
+  renderBorradorGrupo();
+  renderPaginaEntrenar();
+  actualizarBarraSesionGlobal();
+  renderCalendario();
+  renderGraficoPeso();
 }
-}
-const listaSes = document.getElementById("lista-sesiones");
-if (listaSes) {
-listaSes.replaceChildren();
-if (!sesDia.length) {
-listaSes.append(crearItem("Sin sesiones hoy", "Iniciá un grupo para cronometrar"));
-} else {
-sesDia.forEach((s) => {
-const tope = s.topeAlcanzado ? " (tope 4 h)" : "";
-listaSes.append(
-crearItem(
-s.grupo,
-${formatearHora(s.inicioMs)} → ${formatearHora(s.finMs)} · ${formatearDuracion(s.duracionMs)}${tope},
-() => {
-datos.sesiones = datos.sesiones.filter((x) => x.id !== s.id);
-guardarDatos();
-render();
-}
-)
-);
-});
-}
-}
-const listaEj = document.getElementById("lista-ejercicios");
-if (listaEj) {
-listaEj.replaceChildren();
-if (!ejsDia.length) {
-listaEj.append(crearItem("Sin series hoy", "Iniciá un grupo para cargar series"));
-} else {
-ejsDia.forEach((e) => {
-const cantSeries = Number(e.series || 1);
-const vol = cantSeries * e.reps * e.peso;
-const etiquetaSerie = e.numeroSerie ? Serie ${e.numeroSerie} : ${cantSeries} serie;
-listaEj.append(
-crearItem(
-e.nombre,
-${etiquetaSerie} · ${e.reps} reps · ${e.peso} kg (${vol} kg vol.),
-() => {
-datos.ejercicios = datos.ejercicios.filter((x) => x.id !== e.id);
-guardarDatos();
-render();
-},
-e.imagen || e.gif || null
-)
-);
-});
-}
-}
-const listaCom = document.getElementById("lista-comidas");
-if (listaCom) {
-listaCom.replaceChildren();
-if (!comsDia.length) {
-listaCom.append(crearItem("Sin comidas hoy", "Registrá calorías y proteína"));
-} else {
-comsDia.forEach((c) => {
-listaCom.append(
-crearItem(${c.momento}: ${c.nombre}, ${c.kcal} kcal · ${c.prot} g proteína, () => {
-datos.comidas = datos.comidas.filter((x) => x.id !== c.id);
-guardarDatos();
-render();
-})
-);
-});
-}
-}
-renderGrupos();
-renderBorradorGrupo();
-renderPaginaEntrenar();
-actualizarBarraSesionGlobal();
-renderCalendario();
-renderGraficoPeso();
-}
+
 if (inputFecha) {
-inputFecha.addEventListener("change", () => {
-sessionStorage.setItem(FECHA_KEY, inputFecha.value);
-mesVisible = new Date(
-Number(inputFecha.value.slice(0, 4)),
-Number(inputFecha.value.slice(5, 7)) - 1,
-1
-);
-render();
-});
+  inputFecha.addEventListener("change", () => {
+    sessionStorage.setItem(FECHA_KEY, inputFecha.value);
+    mesVisible = new Date(
+      Number(inputFecha.value.slice(0, 4)),
+      Number(inputFecha.value.slice(5, 7)) - 1,
+      1
+    );
+    render();
+  });
 }
+
 const calPrev = document.getElementById("cal-prev");
 const calNext = document.getElementById("cal-next");
 if (calPrev) {
-calPrev.addEventListener("click", () => {
-mesVisible = new Date(mesVisible.getFullYear(), mesVisible.getMonth() - 1, 1);
-renderCalendario();
-});
+  calPrev.addEventListener("click", () => {
+    mesVisible = new Date(mesVisible.getFullYear(), mesVisible.getMonth() - 1, 1);
+    renderCalendario();
+  });
 }
 if (calNext) {
-calNext.addEventListener("click", () => {
-mesVisible = new Date(mesVisible.getFullYear(), mesVisible.getMonth() + 1, 1);
-renderCalendario();
-});
+  calNext.addEventListener("click", () => {
+    mesVisible = new Date(mesVisible.getFullYear(), mesVisible.getMonth() + 1, 1);
+    renderCalendario();
+  });
 }
+
 const grpCat = document.getElementById("grp-categoria");
 const grpEq = document.getElementById("grp-equipment");
 function actualizarComboGrupo() {
-refrescarListaEjercicios("grp");
+  refrescarListaEjercicios("grp");
 }
 if (grpCat) grpCat.addEventListener("change", actualizarComboGrupo);
 if (grpEq) grpEq.addEventListener("change", actualizarComboGrupo);
+
 const ejCat = document.getElementById("ej-categoria");
 const ejEq = document.getElementById("ej-equipment");
 function actualizarComboEjercicio() {
-refrescarListaEjercicios("ej");
+  refrescarListaEjercicios("ej");
 }
 if (ejCat) ejCat.addEventListener("change", actualizarComboEjercicio);
 if (ejEq) ejEq.addEventListener("change", actualizarComboEjercicio);
+
 const grpSelect = document.getElementById("grp-ej-select");
 if (grpSelect) {
-grpSelect.addEventListener("change", () => {
-const ej = catalogo.find((e) => e.id === grpSelect.value);
-mostrarMediaEjercicio(document.getElementById("grp-ej-preview"), ej);
-configurarInstruccionesPlegables(
-"grp-btn-ampliar",
-"grp-ej-instrucciones",
-ej?.instruccionesEs || ""
-);
-});
+  grpSelect.addEventListener("change", () => {
+    const ej = catalogo.find((e) => e.id === grpSelect.value);
+    mostrarMediaEjercicio(document.getElementById("grp-ej-preview"), ej);
+    configurarInstruccionesPlegables(
+      "grp-btn-ampliar",
+      "grp-ej-instrucciones",
+      ej?.instruccionesEs || ""
+    );
+  });
 }
+
 const ejSelect = document.getElementById("ej-select");
 if (ejSelect) {
-ejSelect.addEventListener("change", () => {
-const ej = catalogo.find((e) => e.id === ejSelect.value);
-mostrarMediaEjercicio(document.getElementById("ej-preview"), ej);
-configurarInstruccionesPlegables(
-"ej-btn-ampliar",
-"ej-instrucciones",
-ej?.instruccionesEs || ""
-);
-});
+  ejSelect.addEventListener("change", () => {
+    const ej = catalogo.find((e) => e.id === ejSelect.value);
+    mostrarMediaEjercicio(document.getElementById("ej-preview"), ej);
+    configurarInstruccionesPlegables(
+      "ej-btn-ampliar",
+      "ej-instrucciones",
+      ej?.instruccionesEs || ""
+    );
+  });
 }
+
 const btnAddEjGrupo = document.getElementById("btn-add-ej-grupo");
 if (btnAddEjGrupo) {
-btnAddEjGrupo.addEventListener("click", () => {
-const sel = document.getElementById("grp-ej-select");
-const ej = catalogo.find((e) => e.id === sel.value);
-if (!ej) return;
-borradorGrupo.push({
-datasetId: ej.id,
-nombre: ej.nombre,
-categoria: ej.categoria,
-equipo: ej.equipo,
-instruccionesEs: ej.instruccionesEs,
-imagen: ej.imagen,
-gif: ej.gif,
-seriesDefecto: 2
-});
-sel.value = "";
-mostrarMediaEjercicio(document.getElementById("grp-ej-preview"), null);
-configurarInstruccionesPlegables("grp-btn-ampliar", "grp-ej-instrucciones", "");
-renderBorradorGrupo();
-});
+  btnAddEjGrupo.addEventListener("click", () => {
+    const sel = document.getElementById("grp-ej-select");
+    const ej = catalogo.find((e) => e.id === sel.value);
+    if (!ej) return;
+    borradorGrupo.push({
+      datasetId: ej.id,
+      nombre: ej.nombre,
+      categoria: ej.categoria,
+      equipo: ej.equipo,
+      instruccionesEs: ej.instruccionesEs,
+      imagen: ej.imagen,
+      gif: ej.gif,
+      seriesDefecto: 2
+    });
+    sel.value = "";
+    mostrarMediaEjercicio(document.getElementById("grp-ej-preview"), null);
+    configurarInstruccionesPlegables("grp-btn-ampliar", "grp-ej-instrucciones", "");
+    renderBorradorGrupo();
+  });
 }
+
 const formGrupo = document.getElementById("form-grupo");
 if (formGrupo) {
-formGrupo.addEventListener("submit", (e) => {
-e.preventDefault();
-const nombreGrupo = document.getElementById("grupo-nombre").value.trim();
-const sel = document.getElementById("grp-ej-select");
-const pendiente = catalogo.find((item) => item.id === sel.value);
-if (pendiente) {
-borradorGrupo.push({
-datasetId: pendiente.id,
-nombre: pendiente.nombre,
-categoria: pendiente.categoria,
-equipo: pendiente.equipo,
-instruccionesEs: pendiente.instruccionesEs,
-imagen: pendiente.imagen,
-gif: pendiente.gif,
-seriesDefecto: 2
-});
+  formGrupo.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const nombreGrupo = document.getElementById("grupo-nombre").value.trim();
+    const sel = document.getElementById("grp-ej-select");
+    const pendiente = catalogo.find((item) => item.id === sel.value);
+    if (pendiente) {
+      borradorGrupo.push({
+        datasetId: pendiente.id,
+        nombre: pendiente.nombre,
+        categoria: pendiente.categoria,
+        equipo: pendiente.equipo,
+        instruccionesEs: pendiente.instruccionesEs,
+        imagen: pendiente.imagen,
+        gif: pendiente.gif,
+        seriesDefecto: 2
+      });
+    }
+    if (!nombreGrupo || !borradorGrupo.length) return;
+    datos.grupos.push({
+      id: Date.now(),
+      nombre: nombreGrupo,
+      ejercicios: [...borradorGrupo]
+    });
+    borradorGrupo = [];
+    e.target.reset();
+    actualizarComboGrupo();
+    guardarDatos();
+    render();
+  });
 }
-if (!nombreGrupo || !borradorGrupo.length) return;
-datos.grupos.push({
-id: Date.now(),
-nombre: nombreGrupo,
-ejercicios: [...borradorGrupo]
-});
-borradorGrupo = [];
-e.target.reset();
-actualizarComboGrupo();
-guardarDatos();
-render();
-});
-}
+
 const MENSAJES_PESO = {
-bajar: [
-"Gran paso: la constancia diaria se nota en los números.",
-"Bajaste respecto al control anterior; seguí firme con tus hábitos.",
-"Excelente trabajo, cada registro suma en la dirección que buscás.",
-"Se nota el esfuerzo en tus comidas y entrenamientos. ¡A seguir así!",
-"Progreso real y medido: mantené el ritmo sin apuro."
-],
-subir: [
-"Subiste frente al último pesaje: buen dato para ajustar o sostener tu plan.",
-"Un número más alto también es información útil; seguí entrenando con foco.",
-"El cuerpo cambia día a día por agua, glucógeno y carga. Mantené la constancia.",
-"Buen registro: si buscás ganar masa vas por buen camino, y si no, ajustás mañana.",
-"Lo importante es no cortar el seguimiento. Seguí sumando días cumplidos."
-],
-igual: [
-"Peso estable respecto al control anterior: señal de equilibrio y control.",
-"Te mantuviste exacto; la estabilidad también demuestra disciplina.",
-"Sin saltos bruscos: tu rutina viene sosteniendo una base muy pareja.",
-"Mismo número que la última vez, excelente punto de partida para el próximo ajuste.",
-"Constancia total: sostener el peso también es parte del progreso."
-]
+  bajar: [
+    "Gran paso: la constancia diaria se nota en los números.",
+    "Bajaste respecto al control anterior; seguí firme con tus hábitos.",
+    "Excelente trabajo, cada registro suma en la dirección que buscás.",
+    "Se nota el esfuerzo en tus comidas y entrenamientos. ¡A seguir así!",
+    "Progreso real y medido: mantené el ritmo sin apuro."
+  ],
+  subir: [
+    "Subiste frente al último pesaje: buen dato para ajustar o sostener tu plan.",
+    "Un número más alto también es información útil; seguí entrenando con foco.",
+    "El cuerpo cambia día a día por agua, glucógeno y carga. Mantené la constancia.",
+    "Buen registro: si buscás ganar masa vas por buen camino, y si no, ajustás mañana.",
+    "Lo importante es no cortar el seguimiento. Seguí sumando días cumplidos."
+  ],
+  igual: [
+    "Peso estable respecto al control anterior: señal de equilibrio y control.",
+    "Te mantuviste exacto; la estabilidad también demuestra disciplina.",
+    "Sin saltos bruscos: tu rutina viene sosteniendo una base muy pareja.",
+    "Mismo número que la última vez, excelente punto de partida para el próximo ajuste.",
+    "Constancia total: sostener el peso también es parte del progreso."
+  ]
 };
+
 function elegirAleatorio(lista) {
-return lista[Math.floor(Math.random() * lista.length)];
+  return lista[Math.floor(Math.random() * lista.length)];
 }
+
 async function registrarPesoYMostrarFeedback(fecha, kg, nota, archivoFoto) {
-const foto = await comprimirFoto(archivoFoto);
-const nuevo = {
-id: Date.now(),
-fecha,
-kg: Number(kg),
-nota: String(nota || "").trim(),
-foto
-};
-datos.pesos.push(nuevo);
-if (!guardarDatos()) {
-nuevo.foto = null;
-guardarDatos();
+  const foto = await comprimirFoto(archivoFoto);
+  const nuevo = {
+    id: Date.now(),
+    fecha,
+    kg: Number(kg),
+    nota: String(nota || "").trim(),
+    foto
+  };
+  datos.pesos.push(nuevo);
+  if (!guardarDatos()) {
+    nuevo.foto = null;
+    guardarDatos();
+  }
+  render();
+
+  const ordenados = [...datos.pesos].sort(
+    (a, b) => String(a.fecha).localeCompare(String(b.fecha)) || a.id - b.id
+  );
+  const idx = ordenados.findIndex((p) => p.id === nuevo.id);
+  const anterior = idx > 0 ? ordenados[idx - 1] : null;
+
+  let diffTexto = `Primer registro: ${nuevo.kg.toFixed(1)} kg`;
+  let mensaje = elegirAleatorio(MENSAJES_PESO.igual);
+
+  if (anterior) {
+    const diff = Number((nuevo.kg - Number(anterior.kg)).toFixed(1));
+    if (diff < 0) {
+      diffTexto = `Bajaste ${Math.abs(diff).toFixed(1)} kg (anterior: ${Number(anterior.kg).toFixed(1)} kg)`;
+      mensaje = elegirAleatorio(MENSAJES_PESO.bajar);
+    } else if (diff > 0) {
+      diffTexto = `Subiste ${diff.toFixed(1)} kg (anterior: ${Number(anterior.kg).toFixed(1)} kg)`;
+      mensaje = elegirAleatorio(MENSAJES_PESO.subir);
+    } else {
+      diffTexto = `Te mantuviste en ${nuevo.kg.toFixed(1)} kg`;
+      mensaje = elegirAleatorio(MENSAJES_PESO.igual);
+    }
+  }
+
+  const modal = document.getElementById("modal-peso");
+  const vistaForm = document.getElementById("modal-vista-form");
+  const vistaFeedback = document.getElementById("modal-vista-feedback");
+  if (!modal || !vistaForm || !vistaFeedback) return;
+
+  document.getElementById("modal-diff").textContent = diffTexto;
+  document.getElementById("modal-mensaje").textContent = mensaje;
+  vistaForm.hidden = true;
+  vistaFeedback.hidden = false;
+  modal.hidden = false;
 }
-render();
-const ordenados = [...datos.pesos].sort(
-(a, b) => String(a.fecha).localeCompare(String(b.fecha)) || a.id - b.id
-);
-const idx = ordenados.findIndex((p) => p.id === nuevo.id);
-const anterior = idx > 0 ? ordenados[idx - 1] : null;
-let diffTexto = Primer registro: ${nuevo.kg.toFixed(1)} kg;
-let mensaje = elegirAleatorio(MENSAJES_PESO.igual);
-if (anterior) {
-const diff = Number((nuevo.kg - Number(anterior.kg)).toFixed(1));
-if (diff < 0) {
-diffTexto = Bajaste ${Math.abs(diff).toFixed(1)} kg (anterior: ${Number(anterior.kg).toFixed(1)} kg);
-mensaje = elegirAleatorio(MENSAJES_PESO.bajar);
-} else if (diff > 0) {
-diffTexto = Subiste ${diff.toFixed(1)} kg (anterior: ${Number(anterior.kg).toFixed(1)} kg);
-mensaje = elegirAleatorio(MENSAJES_PESO.subir);
-} else {
-diffTexto = Te mantuviste en ${nuevo.kg.toFixed(1)} kg;
-mensaje = elegirAleatorio(MENSAJES_PESO.igual);
-}
-}
-const modal = document.getElementById("modal-peso");
-const vistaForm = document.getElementById("modal-vista-form");
-const vistaFeedback = document.getElementById("modal-vista-feedback");
-if (!modal || !vistaForm || !vistaFeedback) return;
-document.getElementById("modal-diff").textContent = diffTexto;
-document.getElementById("modal-mensaje").textContent = mensaje;
-vistaForm.hidden = true;
-vistaFeedback.hidden = false;
-modal.hidden = false;
-}
+
 const formPeso = document.getElementById("form-peso");
 if (formPeso) {
-formPeso.addEventListener("submit", async (e) => {
-e.preventDefault();
-const kg = document.getElementById("peso-kg").value;
-const nota = document.getElementById("peso-nota").value;
-const foto = document.getElementById("peso-foto").files [0] || null;
-e.target.reset();
-await registrarPesoYMostrarFeedback(inputFecha.value, kg, nota, foto);
-});
+  formPeso.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const kg = document.getElementById("peso-kg").value;
+    const nota = document.getElementById("peso-nota").value;
+    const foto = document.getElementById("peso-foto").files[0] || null;
+    e.target.reset();
+    await registrarPesoYMostrarFeedback(inputFecha.value, kg, nota, foto);
+  });
 }
+
 const formComida = document.getElementById("form-comida");
 if (formComida) {
-formComida.addEventListener("submit", (e) => {
-e.preventDefault();
-datos.comidas.push({
-id: Date.now(),
-fecha: inputFecha.value,
-momento: document.getElementById("com-momento").value,
-nombre: document.getElementById("com-nombre").value.trim(),
-kcal: Number(document.getElementById("com-kcal").value),
-prot: Number(document.getElementById("com-prot").value)
-});
-e.target.reset();
-guardarDatos();
-render();
-});
+  formComida.addEventListener("submit", (e) => {
+    e.preventDefault();
+    datos.comidas.push({
+      id: Date.now(),
+      fecha: inputFecha.value,
+      momento: document.getElementById("com-momento").value,
+      nombre: document.getElementById("com-nombre").value.trim(),
+      kcal: Number(document.getElementById("com-kcal").value),
+      prot: Number(document.getElementById("com-prot").value)
+    });
+    e.target.reset();
+    guardarDatos();
+    render();
+  });
 }
+
 asegurarPlanesPorDefecto();
 window.addEventListener("resize", renderGraficoPeso);
 render();
 cargarCatalogo();
+
 const modalPeso = document.getElementById("modal-peso");
 if (modalPeso && document.body.dataset.page === "home") {
-const hoy = hoyLocal();
-const tienePesoHoy = (datos.pesos || []).some((p) => p.fecha === hoy);
-if (!tienePesoHoy) {
-document.getElementById("modal-vista-form").hidden = false;
-document.getElementById("modal-vista-feedback").hidden = true;
-modalPeso.hidden = false;
+  const hoy = hoyLocal();
+  const tienePesoHoy = (datos.pesos || []).some((p) => p.fecha === hoy);
+  if (!tienePesoHoy) {
+    document.getElementById("modal-vista-form").hidden = false;
+    document.getElementById("modal-vista-feedback").hidden = true;
+    modalPeso.hidden = false;
+  }
+
+  document.getElementById("modal-skip").addEventListener("click", () => {
+    modalPeso.hidden = true;
+  });
+
+  document.getElementById("modal-cerrar").addEventListener("click", () => {
+    modalPeso.hidden = true;
+  });
+
+  document.getElementById("form-peso-modal").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const kg = document.getElementById("modal-peso-kg").value;
+    const nota = document.getElementById("modal-peso-nota").value;
+    const foto = document.getElementById("modal-peso-foto").files[0] || null;
+    e.target.reset();
+    await registrarPesoYMostrarFeedback(hoyLocal(), kg, nota, foto);
+  });
 }
-document.getElementById("modal-skip").addEventListener("click", () => {
-modalPeso.hidden = true;
-});
-document.getElementById("modal-cerrar").addEventListener("click", () => {
-modalPeso.hidden = true;
-});
-document.getElementById("form-peso-modal").addEventListener("submit", async (e) => {
-e.preventDefault();
-const kg = document.getElementById("modal-peso-kg").value;
-const nota = document.getElementById("modal-peso-nota").value;
-const foto = document.getElementById("modal-peso-foto").files [0] || null;
-e.target.reset();
-await registrarPesoYMostrarFeedback(hoyLocal(), kg, nota, foto);
-});
-}
+
 if ("serviceWorker" in navigator) {
-window.addEventListener("load", () => {
-navigator.serviceWorker.register("./sw.js").catch((err) => {
-console.error("Error al registrar el service worker:", err);
-});
-});
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch((err) => {
+      console.error("Error al registrar el service worker:", err);
+    });
+  });
 }
