@@ -7,7 +7,8 @@ const ASSETS = [
   "./entrenar.html",
   "./style.css",
   "./app.js",
-  "./manifest.json"
+  "./manifest.json",
+  "./cloud-sync.js"
 ];
 
 self.addEventListener("install", (event) => {
