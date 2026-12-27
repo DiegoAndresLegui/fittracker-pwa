@@ -317,6 +317,14 @@ function guardarSesionActiva(sesion) {
 }
 
 function crearTarjetaInicial(ej) {
+  const cantidad = Math.max(1, Number(ej.seriesDefecto || 2));
+  const series = Array.from({ length: cantidad }, (_, i) => ({
+    id: Date.now() + Math.random() + i,
+    kg: "",
+    reps: "",
+    hecha: false,
+    registroId: null
+  }));
   return {
     datasetId: ej.datasetId || ej.id || "",
     nombre: ej.nombre,
@@ -325,13 +333,87 @@ function crearTarjetaInicial(ej) {
     instruccionesEs: ej.instruccionesEs || "",
     imagen: ej.imagen || "",
     gif: ej.gif || "",
-    series: [
-      { id: Date.now() + Math.random(), kg: "", reps: "", hecha: false, registroId: null },
-      { id: Date.now() + Math.random() + 1, kg: "", reps: "", hecha: false, registroId: null }
-    ]
+    series
   };
 }
 
+function calcular1RM(kg, reps) {
+  const peso = Number(kg);
+  const r = Number(reps);
+  if (!Number.isFinite(peso) || peso <= 0 || !Number.isFinite(r) || r <= 0) {
+    return 0;
+  }
+  if (r === 1) return peso;
+  return peso * (1 + r / 30);
+}
+
+function texto1RM(kg, reps) {
+  const val = calcular1RM(kg, reps);
+  return val > 0 ? `1RM ${val.toFixed(1)}` : "1RM —";
+}
+
+function sincronizarGrupoDesdeSesion(sesion) {
+  if (!sesion || !Array.isArray(sesion.tarjetas)) return;
+  const idx = datos.grupos.findIndex((g) => g.id === sesion.grupoId);
+  if (idx === -1) return;
+
+  datos.grupos[idx].ejercicios = sesion.tarjetas.map((t) => ({
+    datasetId: t.datasetId || "",
+    nombre: t.nombre,
+    categoria: t.categoria || "",
+    equipo: t.equipo || "",
+    instruccionesEs: t.instruccionesEs || "",
+    imagen: t.imagen || "",
+    gif: t.gif || "",
+    seriesDefecto: Math.max(1, t.series.length)
+  }));
+  guardarDatos();
+}
+
+function evaluarRecordSerie(datasetId, nombre, peso, reps) {
+  const previos = (datos.ejercicios || []).filter(
+    (e) =>
+      (datasetId && e.datasetId === datasetId) ||
+      String(e.nombre || "").toLowerCase() === String(nombre || "").toLowerCase()
+  );
+  if (!previos.length) return null;
+
+  const rmActual = calcular1RM(peso, reps);
+  const maxRmPrevio = Math.max(
+    0,
+    ...previos.map((e) => calcular1RM(e.peso, e.reps))
+  );
+  const mismosReps = previos.filter((e) => Number(e.reps) === Number(reps));
+  const maxPesoMismosReps = mismosReps.length
+    ? Math.max(...mismosReps.map((e) => Number(e.peso || 0)))
+    : null;
+
+  if (maxPesoMismosReps !== null && peso > maxPesoMismosReps) {
+    return `Nuevo récord en ${nombre}: ${peso} kg × ${reps} reps (anterior: ${maxPesoMismosReps} kg)`;
+  }
+  if (rmActual > maxRmPrevio && maxRmPrevio > 0) {
+    return `Nuevo récord 1RM en ${nombre}: ${rmActual.toFixed(1)} kg (anterior: ${maxRmPrevio.toFixed(1)} kg)`;
+  }
+  return null;
+}
+
+async function notificarRecord(mensaje) {
+  reproducirPitidoDescanso();
+  mostrarAvisoDescansoPantalla(mensaje);
+
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  try {
+    const reg = await navigator.serviceWorker?.ready;
+    if (reg && reg.showNotification) {
+      await reg.showNotification("¡Nuevo récord!", {
+        body: mensaje,
+        icon: "./icons/icon-192.png",
+        tag: "fittracker-record",
+        renotify: true
+      });
+    }
+  } catch (_) {}
+}
 function crearItem(titulo, subtitulo, onDelete, fotoSrc) {
   const li = document.createElement("li");
   li.className = "item";
@@ -620,14 +702,14 @@ function renderPaginaEntrenar() {
   const listaSeries = document.getElementById("ent-series-lista");
   listaSeries.replaceChildren();
 
-  tarjeta.series.forEach((s, sIdx) => {
+   tarjeta.series.forEach((s, sIdx) => {
     const fila = document.createElement("div");
     fila.className = "serie-fila";
     if (s.hecha) fila.classList.add("hecha");
 
     const tag = document.createElement("span");
     tag.className = "serie-tag";
-    tag.textContent = `Serie ${sIdx + 1}`;
+    tag.textContent = `S${sIdx + 1}`;
 
     const inputKg = document.createElement("input");
     inputKg.type = "number";
@@ -635,22 +717,30 @@ function renderPaginaEntrenar() {
     inputKg.min = "0";
     inputKg.placeholder = "kg";
     inputKg.value = s.kg;
-    inputKg.addEventListener("input", () => {
-      const act = cargarSesionActiva();
-      if (!act) return;
-      act.tarjetas[indice].series[sIdx].kg = inputKg.value;
-      guardarSesionActiva(act);
-    });
+
+    const badge1RM = document.createElement("span");
+    badge1RM.className = "serie-1rm";
+    badge1RM.textContent = texto1RM(s.kg, s.reps);
 
     const inputReps = document.createElement("input");
     inputReps.type = "number";
     inputReps.min = "1";
     inputReps.placeholder = "Reps";
     inputReps.value = s.reps;
+
+    inputKg.addEventListener("input", () => {
+      const act = cargarSesionActiva();
+      if (!act) return;
+      act.tarjetas[indice].series[sIdx].kg = inputKg.value;
+      badge1RM.textContent = texto1RM(inputKg.value, inputReps.value);
+      guardarSesionActiva(act);
+    });
+
     inputReps.addEventListener("input", () => {
       const act = cargarSesionActiva();
       if (!act) return;
       act.tarjetas[indice].series[sIdx].reps = inputReps.value;
+      badge1RM.textContent = texto1RM(inputKg.value, inputReps.value);
       guardarSesionActiva(act);
     });
 
@@ -666,6 +756,12 @@ function renderPaginaEntrenar() {
         const regId = Date.now();
         const kgNum = Number(filaAct.kg || 0);
         const repsNum = Number(filaAct.reps || 1);
+        const mensajeRecord = evaluarRecordSerie(
+          act.tarjetas[indice].datasetId || "",
+          act.tarjetas[indice].nombre,
+          kgNum,
+          repsNum
+        );
         filaAct.hecha = true;
         filaAct.registroId = regId;
         datos.ejercicios.push({
@@ -683,6 +779,7 @@ function renderPaginaEntrenar() {
         pedirPermisoNotificacion();
         act.descansoFinMs = Date.now() + DESCANSO_BASE_MS;
         guardarDatos();
+        if (mensajeRecord) notificarRecord(mensajeRecord);
       } else {
         if (filaAct.registroId) {
           datos.ejercicios = datos.ejercicios.filter((x) => x.id !== filaAct.registroId);
@@ -694,6 +791,28 @@ function renderPaginaEntrenar() {
       guardarSesionActiva(act);
       renderPaginaEntrenar();
     });
+
+    const btnDel = document.createElement("button");
+    btnDel.type = "button";
+    btnDel.className = "btn-del";
+    btnDel.textContent = "×";
+    btnDel.setAttribute("aria-label", `Eliminar serie ${sIdx + 1}`);
+    btnDel.addEventListener("click", () => {
+      const act = cargarSesionActiva();
+      if (!act) return;
+      const quitada = act.tarjetas[indice].series.splice(sIdx, 1)[0];
+      if (quitada?.registroId) {
+        datos.ejercicios = datos.ejercicios.filter((x) => x.id !== quitada.registroId);
+      }
+      sincronizarGrupoDesdeSesion(act);
+      guardarSesionActiva(act);
+      renderPaginaEntrenar();
+    });
+
+    fila.append(tag, inputKg, badge1RM, inputReps, btnOk, btnDel);
+    listaSeries.append(fila);
+  });
+
 
     const btnDel = document.createElement("button");
     btnDel.type = "button";
@@ -736,10 +855,92 @@ if (btnAddSerieFila) {
       hecha: false,
       registroId: null
     });
+    sincronizarGrupoDesdeSesion(sesion);
     guardarSesionActiva(sesion);
     renderPaginaEntrenar();
   });
 }
+
+const btnQuitarEjPlan = document.getElementById("btn-quitar-ej-plan");
+if (btnQuitarEjPlan) {
+  btnQuitarEjPlan.addEventListener("click", () => {
+    const sesion = cargarSesionActiva();
+    if (!sesion || sesion.tarjetas.length <= 1) return;
+    const idx = sesion.indice || 0;
+    const quitada = sesion.tarjetas.splice(idx, 1)[0];
+    if (quitada) {
+      quitada.series.forEach((s) => {
+        if (s.registroId) {
+          datos.ejercicios = datos.ejercicios.filter((x) => x.id !== s.registroId);
+        }
+      });
+    }
+    sesion.indice = Math.max(0, Math.min(idx, sesion.tarjetas.length - 1));
+    sincronizarGrupoDesdeSesion(sesion);
+    guardarSesionActiva(sesion);
+    renderPaginaEntrenar();
+  });
+}
+
+const formSerieSuelta = document.getElementById("form-serie-suelta");
+if (formSerieSuelta) {
+  formSerieSuelta.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const sesion = cargarSesionActiva();
+    const ej = catalogo.find((item) => item.id === document.getElementById("ej-select").value);
+    if (!sesion || !ej) return;
+
+    const kgVal = document.getElementById("ej-peso").value;
+    const repsVal = document.getElementById("ej-reps").value;
+    const kgNum = Number(kgVal || 0);
+    const repsNum = Number(repsVal || 1);
+    const mensajeRecord = evaluarRecordSerie(ej.id, ej.nombre, kgNum, repsNum);
+    const regId = Date.now();
+
+    datos.ejercicios.push({
+      id: regId,
+      fecha: sesion.fecha,
+      datasetId: ej.id,
+      nombre: ej.nombre,
+      imagen: ej.imagen,
+      gif: ej.gif,
+      series: 1,
+      numeroSerie: 1,
+      reps: repsNum,
+      peso: kgNum
+    });
+
+    sesion.tarjetas.push({
+      datasetId: ej.id,
+      nombre: ej.nombre,
+      categoria: ej.categoria,
+      equipo: ej.equipo,
+      instruccionesEs: ej.instruccionesEs,
+      imagen: ej.imagen,
+      gif: ej.gif,
+      series: [
+        {
+          id: regId,
+          kg: kgVal,
+          reps: repsVal,
+          hecha: true,
+          registroId: regId
+        }
+      ]
+    });
+    sesion.indice = sesion.tarjetas.length - 1;
+    pedirPermisoNotificacion();
+    sesion.descansoFinMs = Date.now() + DESCANSO_BASE_MS;
+
+    document.getElementById("ej-peso").value = "";
+    document.getElementById("ej-reps").value = "";
+    sincronizarGrupoDesdeSesion(sesion);
+    guardarSesionActiva(sesion);
+    if (mensajeRecord) notificarRecord(mensajeRecord);
+    renderPaginaEntrenar();
+  });
+}
+
 
 const btnMas15 = document.getElementById("btn-descanso-mas15");
 if (btnMas15) {
