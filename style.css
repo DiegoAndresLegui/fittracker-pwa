@@ -659,3 +659,15 @@ body.con-sesion-barra .topbar {
   border: 1px solid var(--gold-border);
   background: var(--surface);
 }
+.brand-logo {
+  display: flex;
+  align-items: center;
+  line-height: 0;
+  margin-bottom: 0.2rem;
+}
+
+.brand-logo svg {
+  display: block;
+  width: 38px;
+  height: 38px;
+}
