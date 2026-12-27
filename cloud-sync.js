@@ -1,4 +1,4 @@
-const SUPABASE_URL = "https://rtfdfdpitkkuwejzaowr.supabase.co/rest/v1/";
+const SUPABASE_URL = "https://rtfdfdpitkkuwejzaowr.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_SVi_T8aSQ9nRz8Rj0Hbfuw_ddZTefGl";
 
 const SYNC_SESSION_KEY = "fittracker_sb_session_v1";
