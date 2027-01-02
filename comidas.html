@@ -1,92 +1,126 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="es">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#09090b" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>FitTracker · Comidas</title>
-  <link rel="manifest" href="manifest.json" />
-  <link rel="apple-touch-icon" href="icons/icon-192.png" />
-  <link rel="stylesheet" href="style.css" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./style.css" />
 </head>
 <body data-page="comidas">
-    <header class="topbar">
+  <header class="topbar">
     <div>
-      <div class="brand-logo" role="img" aria-label="FitTracker">
-        <svg viewBox="0 0 100 100" width="44" height="44" fill="none" xmlns="http://w3.org">
-          <defs>
-            <linearGradient id="leon-oro" x1="15" y1="8" x2="85" y2="92" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#f1d279" />
-              <stop offset="100%" stop-color="#d4af37" />
-            </linearGradient>
-          </defs>
-          <path d="M50 6 L61 15 L75 11 L78 24 L91 29 L85 43 L93 56 L82 67 L81 80 L67 83 L58 94 L50 88 L42 94 L33 83 L19 80 L18 67 L7 56 L15 43 L9 29 L22 24 L25 11 L39 15 Z" fill="rgba(212,175,55,0.12)" stroke="url(#leon-oro)" stroke-width="3" stroke-linejoin="round" />
-          <path d="M27 29 C22 22 30 16 36 22 Z" fill="url(#leon-oro)" />
-          <path d="M73 29 C78 22 70 16 64 22 Z" fill="url(#leon-oro)" />
-          <path d="M50 22 C65 22 74 33 72 49 C70 61 63 72 50 79 C37 72 30 61 28 49 C26 33 35 22 50 22 Z" fill="#09090b" stroke="url(#leon-oro)" stroke-width="2.8" stroke-linejoin="round" />
-          <path d="M34 40 L45 44 L42 47 L33 44 Z" fill="#ffffff" />
-          <path d="M66 40 L55 44 L58 47 L67 44 Z" fill="#ffffff" />
-          <path d="M46 33 L54 33 L56 54 L50 58 L44 54 Z" fill="rgba(212,175,55,0.22)" stroke="url(#leon-oro)" stroke-width="2" stroke-linejoin="round" />
-          <path d="M42 56 L58 56 L50 64 Z" fill="url(#leon-oro)" />
-          <path d="M50 64 L50 70 M50 70 C45 73 40 71 38 67 M50 70 C55 73 60 71 62 67" stroke="url(#leon-oro)" stroke-width="2.6" stroke-linecap="round" />
-          <path d="M43 76 L50 82 L57 76" stroke="url(#leon-oro)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
-        </svg>
-      </div>
+      <h1>Comidas</h1>
+      <p id="estado" class="muted">En línea</p>
     </div>
-    <input id="fecha-activa" type="date" aria-label="Fecha seleccionada" />
+    <input id="fecha-activa" type="date" aria-label="Fecha activa" />
   </header>
 
   <main class="container">
-    <div class="stats">
+    <section class="stats">
       <article class="stat">
         <span class="label">Calorías del día</span>
         <strong id="com-total-kcal">0 kcal</strong>
       </article>
       <article class="stat">
         <span class="label">Proteína del día</span>
-        <strong id="com-total-prot">0 g</strong>
+        <strong id="com-total-prot">0.0 g</strong>
       </article>
-    </div>
+    </section>
 
-    <form id="form-comida" class="card form-grid">
-      <h2>Agregar comida</h2>
-      <select id="com-momento">
-        <option value="Desayuno">Desayuno</option>
-        <option value="Almuerzo">Almuerzo</option>
-        <option value="Merienda">Merienda</option>
-        <option value="Cena">Cena</option>
-      </select>
-            <div class="row-2">
-        <input id="off-query" type="search" placeholder="Buscar producto o código de barras" />
-        <button type="button" id="btn-off-buscar" class="btn-ghost">Buscar</button>
+    <section class="card form-grid">
+      <div class="cal-head">
+        <h2>Balance calórico</h2>
+        <button type="button" id="btn-abrir-perfil" class="btn-del">Perfil</button>
       </div>
-      <select id="off-resultados" aria-label="Elegir producto de Open Food Facts" hidden>
-        <option value="">Elegí un producto</option>
-      </select>
-      <input id="com-gramos" type="number" min="1" max="3000" step="1" placeholder="Cantidad en gramos (o ml)" />
-      <input id="com-nombre" type="text" placeholder="Comida (ej: Pollo con arroz)" required />
+      <p id="cal-balance-resumen" class="muted">Completá tu perfil para calcular tus calorías diarias.</p>
       <div class="row-2">
-        <input id="com-kcal" type="number" min="0" max="5000" placeholder="Calorías (kcal)" required />
-        <input id="com-prot" type="number" step="0.1" min="0" placeholder="Proteína (g)" required />
+        <button type="button" id="btn-abrir-comida" class="btn-gold">+ Cargar comida</button>
+        <button type="button" id="btn-recalcular-balance" class="btn-ghost">Recalcular día</button>
       </div>
-      <button type="submit">Guardar comida</button>
-    </form>
+      <small id="recordatorios-estado" class="muted">Recordatorios: peso 08:00 · comidas 08:30, 13:30, 18:00 y 22:00</small>
+    </section>
 
-    <div class="card">
+    <section class="card">
+      <div class="chart-head">
+        <h2>Consumidas vs. utilizadas</h2>
+        <span id="cal-chart-leyenda" class="muted">Dorado: consumidas · Blanco: utilizadas</span>
+      </div>
+      <canvas id="grafico-calorias" class="grafico-peso"></canvas>
+    </section>
+
+    <section class="card">
       <h2>Comidas de la fecha</h2>
       <ul id="lista-comidas" class="lista"></ul>
-    </div>
+    </section>
   </main>
 
-  <nav class="tabbar" aria-label="Páginas">
+  <div id="modal-perfil-unico" class="modal-backdrop" hidden>
+    <div class="modal-card form-grid" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-perfil">
+      <h2 id="titulo-modal-perfil">Tu perfil (carga única)</h2>
+      <p class="muted modal-texto">Se guarda una sola vez para estimar tus calorías diarias junto con tus entrenamientos y peso.</p>
+      <form id="form-perfil-unico" class="form-grid">
+        <div class="row-3">
+          <select id="perf-sexo" required>
+            <option value="hombre">Hombre</option>
+            <option value="mujer">Mujer</option>
+          </select>
+          <input id="perf-edad" type="number" min="14" max="100" placeholder="Edad" required />
+          <input id="perf-altura" type="number" min="120" max="230" placeholder="Altura cm" required />
+        </div>
+        <input id="perf-peso-inicial" type="number" step="0.1" min="30" max="300" placeholder="Peso actual kg (si no cargaste hoy)" />
+        <select id="perf-actividad" required>
+          <option value="1.2">Vida diaria sentada (oficina / estudio)</option>
+          <option value="1.32">Vida diaria moderada (caminás seguido)</option>
+          <option value="1.45">Vida diaria física (trabajo de pie)</option>
+        </select>
+        <select id="perf-objetivo" required>
+          <option value="bajar">Bajar grasa (-400 kcal)</option>
+          <option value="mantener" selected>Mantener peso</option>
+          <option value="subir">Subir masa muscular (+300 kcal)</option>
+        </select>
+        <button type="submit">Guardar perfil</button>
+        <button type="button" id="btn-cerrar-perfil" class="btn-ghost" hidden>Cancelar</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="modal-alta-comida" class="modal-backdrop" hidden>
+    <div class="modal-card form-grid" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-comida">
+      <h2 id="titulo-modal-comida">Cargar comida</h2>
+      <p class="muted modal-texto">Escribí lo que comiste sin gramos: asumimos una porción estándar × 1.10.</p>
+      <form id="form-comida-popup" class="form-grid">
+        <select id="com-momento" required>
+          <option value="Desayuno">Desayuno</option>
+          <option value="Almuerzo">Almuerzo</option>
+          <option value="Merienda">Merienda</option>
+          <option value="Cena">Cena</option>
+        </select>
+        <textarea id="com-texto" rows="3" placeholder="Ej: 2 tostadas con queso crema y café con leche" required></textarea>
+        <button type="submit" id="btn-submit-comida">Calcular y guardar</button>
+        <button type="button" id="btn-cancelar-comida" class="btn-ghost">Cancelar</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="modal-respuesta-comida" class="modal-backdrop" hidden>
+    <div class="modal-card form-grid" role="dialog" aria-modal="true" aria-labelledby="titulo-resp-comida">
+      <h2 id="titulo-resp-comida">Cálculo estimado (porción × 1.10)</h2>
+      <p id="resp-comida-nombre" class="modal-diff"></p>
+      <p id="resp-comida-macros" class="modal-mensaje"></p>
+      <p id="resp-comida-nota" class="muted modal-texto"></p>
+      <button type="button" id="btn-cerrar-resp-comida" class="btn-gold">Entendido</button>
+    </div>
+  </div>
+
+  <nav class="tabbar" aria-label="Navegación principal">
     <a class="tab" href="./ejercicios.html">Ejercicios</a>
     <a class="tab" href="./index.html">Progreso</a>
     <a class="tab active" href="./comidas.html">Comidas</a>
   </nav>
 
-  <script src="app.js"></script>
-  <script src="cloud-sync.js"></script>
+  <script src="./cloud-sync.js"></script>
+  <script src="./app.js"></script>
 </body>
 </html>
