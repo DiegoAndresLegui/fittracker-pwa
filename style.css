@@ -12,6 +12,10 @@
 
 * { box-sizing: border-box; }
 
+[hidden] {
+  display: none !important;
+}
+
 body {
   margin: 0;
   font-family: system-ui, -apple-system, sans-serif;
@@ -81,8 +85,9 @@ body {
 .form-grid { display: grid; gap: 0.65rem; }
 .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
 .row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.5rem; }
+.row-4 { display: grid; grid-template-columns: 1.6fr 0.7fr 0.7fr 0.7fr; gap: 0.45rem; }
 
-input, select, button {
+input, select, textarea, button {
   width: 100%;
   padding: 0.7rem 0.8rem;
   border-radius: 10px;
@@ -90,13 +95,19 @@ input, select, button {
   background: var(--surface-alt);
   color: var(--white);
   font-size: 0.95rem;
+  font-family: inherit;
 }
 
-input::placeholder {
+textarea {
+  resize: vertical;
+  min-height: 82px;
+}
+
+input::placeholder, textarea::placeholder {
   color: rgba(255, 255, 255, 0.55);
 }
 
-input:focus, select:focus {
+input:focus, select:focus, textarea:focus {
   outline: 2px solid var(--gold);
   outline-offset: 1px;
 }
@@ -271,6 +282,7 @@ button[type="submit"] {
   border-color: var(--gold);
   color: var(--gold-light);
 }
+
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -279,10 +291,6 @@ button[type="submit"] {
   place-items: center;
   padding: 1rem;
   background: rgba(0, 0, 0, 0.78);
-}
-
-.modal-backdrop[hidden] {
-  display: none;
 }
 
 .modal-card {
@@ -333,6 +341,7 @@ button[type="submit"] {
   color: var(--white);
   line-height: 1.45;
 }
+
 .file-label {
   font-size: 0.84rem;
   color: var(--gold-light);
@@ -382,20 +391,11 @@ input[type="file"]::file-selector-button {
   border-radius: 10px;
   background: var(--bg);
 }
-.row-4 {
-  display: grid;
-  grid-template-columns: 1.6fr 0.7fr 0.7fr 0.7fr;
-  gap: 0.45rem;
-}
 
 .sesion-card {
   display: grid;
   gap: 0.75rem;
   border-color: var(--gold);
-}
-
-.sesion-card[hidden] {
-  display: none;
 }
 
 .reloj-display {
@@ -443,6 +443,7 @@ input[type="file"]::file-selector-button {
   font-size: 0.82rem;
   cursor: pointer;
 }
+
 .ej-preview {
   display: block;
   width: 100%;
@@ -453,9 +454,6 @@ input[type="file"]::file-selector-button {
   background: var(--bg);
 }
 
-.ej-preview[hidden] {
-  display: none;
-}
 .ej-instrucciones {
   margin: 0;
   padding: 0.65rem 0.75rem;
@@ -467,9 +465,6 @@ input[type="file"]::file-selector-button {
   line-height: 1.45;
 }
 
-.ej-instrucciones[hidden] {
-  display: none;
-}
 .reloj-badge {
   font-size: 1rem;
   font-weight: 800;
@@ -484,10 +479,6 @@ input[type="file"]::file-selector-button {
 .descanso-card {
   border-color: var(--gold);
   background: var(--gold-tint);
-}
-
-.descanso-card[hidden] {
-  display: none;
 }
 
 .descanso-row {
@@ -540,13 +531,20 @@ input[type="file"]::file-selector-button {
   gap: 0.8rem;
 }
 
-.tarjeta-ej[hidden] {
-  display: none;
-}
-
 .series-editor {
   display: grid;
   gap: 0.55rem;
+}
+
+.serie-fila {
+  display: grid;
+  grid-template-columns: auto minmax(54px, 0.85fr) minmax(50px, 0.75fr) auto auto auto;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.55rem 0.6rem;
+  border-radius: 10px;
+  background: var(--surface-alt);
+  border: 1px solid rgba(212, 175, 55, 0.22);
 }
 
 .serie-fila.hecha {
@@ -583,6 +581,7 @@ input[type="file"]::file-selector-button {
   color: var(--bg);
   border-color: transparent;
 }
+
 .barra-sesion-global {
   position: sticky;
   top: 0;
@@ -599,10 +598,6 @@ input[type="file"]::file-selector-button {
   font-size: 0.88rem;
 }
 
-.barra-sesion-global[hidden] {
-  display: none;
-}
-
 .barra-sesion-reloj {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -610,20 +605,6 @@ input[type="file"]::file-selector-button {
 
 body.con-sesion-barra .topbar {
   padding-top: 0.85rem;
-}
-[hidden] {
-  display: none !important;
-}
-
-.serie-fila {
-  display: grid;
-  grid-template-columns: auto minmax(54px, 0.85fr) minmax(50px, 0.75fr) auto auto auto;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.55rem 0.6rem;
-  border-radius: 10px;
-  background: var(--surface-alt);
-  border: 1px solid rgba(212, 175, 55, 0.22);
 }
 
 .serie-1rm {
@@ -637,6 +618,7 @@ body.con-sesion-barra .topbar {
   border: 1px solid var(--gold-border);
   background: var(--surface);
 }
+
 .brand-logo {
   display: flex;
   align-items: center;
@@ -649,6 +631,7 @@ body.con-sesion-barra .topbar {
   width: 44px;
   height: 44px;
 }
+
 select {
   min-width: 0;
   max-width: 100%;
@@ -661,3 +644,4 @@ option {
   background: #141417;
   color: #ffffff;
 }
+
