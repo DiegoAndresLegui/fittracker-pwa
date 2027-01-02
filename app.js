@@ -453,6 +453,7 @@ let mesVisible = new Date(
 let borradorGrupo = [];
 let timerInterval = null;
 let barraGlobalInterval = null;
+
 function cargarSesionActiva() {
   try {
     const raw = localStorage.getItem(SESION_KEY);
@@ -798,53 +799,6 @@ function calcularGastoDiarioLocal(fecha) {
   };
 }
 
-function estimarComidaLocalConFactor(texto) {
-  const t = String(texto || "").toLowerCase();
-  const reglas = [
-    { re: /huevo/, kcal: 78, prot: 6.3 },
-    { re: /tostad|pan /, kcal: 85, prot: 2.8 },
-    { re: /queso crema|casancrem|mendicrim/, kcal: 60, prot: 1.5 },
-    { re: /queso/, kcal: 105, prot: 7.0 },
-    { re: /cafe|café/, kcal: 45, prot: 2.2 },
-    { re: /leche|yogur/, kcal: 115, prot: 6.5 },
-    { re: /banana/, kcal: 105, prot: 1.3 },
-    { re: /manzana|pera|naranja|fruta/, kcal: 75, prot: 0.6 },
-    { re: /avena/, kcal: 155, prot: 5.5 },
-    { re: /pollo|pechuga/, kcal: 245, prot: 42.0 },
-    { re: /carne|asado|bife|milanesa/, kcal: 320, prot: 34.0 },
-    { re: /atun|atún|pescado|merluza|salmon|salmón/, kcal: 190, prot: 30.0 },
-    { re: /arroz|fideo|pasta|ñoqui/, kcal: 270, prot: 7.5 },
-    { re: /papa|batata|pure|puré/, kcal: 175, prot: 3.2 },
-    { re: /ensalada|verdura|tomate|lechuga/, kcal: 65, prot: 2.0 },
-    { re: /palta|aguacate/, kcal: 120, prot: 1.5 },
-    { re: /empanada/, kcal: 260, prot: 10.0 },
-    { re: /pizza/, kcal: 285, prot: 12.0 }
-  ];
-
-  let kcalBase = 0;
-  let protBase = 0;
-  let coincidencias = 0;
-
-  reglas.forEach((r) => {
-    if (r.re.test(t)) {
-      kcalBase += r.kcal;
-      protBase += r.prot;
-      coincidencias += 1;
-    }
-  });
-
-  if (!coincidencias) {
-    kcalBase = 320;
-    protBase = 14;
-  }
-
-  return {
-    kcal: Math.round(kcalBase * FACTOR_PORCION_EXTRA),
-    prot: Number((protBase * FACTOR_PORCION_EXTRA).toFixed(1)),
-    nota: "Estimación local con porción estándar × 1.10 (sin conexión o sin sesión en Supabase)."
-  };
-}
-
 function armarContextoIA(fecha, textoComida = "") {
   const ejerciciosDia = (datos.ejercicios || [])
     .filter((e) => e.fecha === fecha)
@@ -874,23 +828,37 @@ function armarContextoIA(fecha, textoComida = "") {
 }
 
 async function consultarCaloriasIA(fecha, textoComida = "") {
-  if (!navigator.onLine || typeof renovarTokenSiHaceFalta !== "function") {
-    return null;
+  if (!navigator.onLine) {
+    throw new Error("Sin conexión a internet. Gemini requiere conexión para calcular.");
+  }
+  if (typeof renovarTokenSiHaceFalta !== "function") {
+    throw new Error("No se cargó cloud-sync.js.");
   }
   const sesion = await renovarTokenSiHaceFalta();
-  if (!sesion?.access_token) return null;
+  if (!sesion?.access_token) {
+    throw new Error("Iniciá sesión en Nube (Supabase) desde Progreso para usar Gemini.");
+  }
 
-  const res = await fetch(`${SUPABASE_URL}/functions/v1/calcular-calorias-ia`, {
+  const body = {
+    accion: "calcular-calorias",
+    ...armarContextoIA(fecha, textoComida)
+  };
+
+  const res = await fetch(`${SUPABASE_URL}/functions/v1/swift-worker`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       apikey: SUPABASE_ANON_KEY,
       Authorization: `Bearer ${sesion.access_token}`
     },
-    body: JSON.stringify(armarContextoIA(fecha, textoComida))
+    body: JSON.stringify(body)
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json();
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || `Error HTTP ${res.status} en swift-worker`);
+  }
+  return data;
 }
 
 function sincronizarBalanceDiario(fecha, utilizadasExplicita = null) {
@@ -2181,62 +2149,51 @@ if (formComidaPopup) {
 
     if (btn) {
       btn.disabled = true;
-      btn.textContent = "Calculando...";
+      btn.textContent = "Consultando Gemini...";
     }
-
-    let kcal = 0;
-    let prot = 0;
-    let nota = "";
-    let utilizadasIA = null;
 
     try {
       const ia = await consultarCaloriasIA(fecha, texto);
-      if (ia && Number.isFinite(Number(ia.comidaKcal))) {
-        kcal = Math.round(Number(ia.comidaKcal));
-        prot = Number(Number(ia.comidaProt || 0).toFixed(1));
-        nota = String(ia.nota || "Calculado con IA aplicando porción estándar × 1.10.");
-        if (Number.isFinite(Number(ia.caloriasUtilizadasDia))) {
-          utilizadasIA = Number(ia.caloriasUtilizadasDia);
-        }
-      } else {
-        const loc = estimarComidaLocalConFactor(texto);
-        kcal = loc.kcal;
-        prot = loc.prot;
-        nota = loc.nota;
+      if (!ia || !Number.isFinite(Number(ia.comidaKcal))) {
+        throw new Error("Gemini no devolvió calorías válidas para esta comida.");
       }
-    } catch (_) {
-      const loc = estimarComidaLocalConFactor(texto);
-      kcal = loc.kcal;
-      prot = loc.prot;
-      nota = loc.nota;
+
+      const kcal = Math.round(Number(ia.comidaKcal));
+      const prot = Number(Number(ia.comidaProt || 0).toFixed(1));
+      const nota = String(ia.nota || "Calculado con Gemini (porción estándar × 1.10).");
+      const utilizadasIA = Number.isFinite(Number(ia.caloriasUtilizadasDia))
+        ? Number(ia.caloriasUtilizadasDia)
+        : null;
+
+      datos.comidas.push({
+        id: Date.now(),
+        fecha,
+        momento,
+        nombre: texto,
+        kcal,
+        prot
+      });
+      sincronizarBalanceDiario(fecha, utilizadasIA);
+      guardarDatos();
+
+      e.target.reset();
+      document.getElementById("modal-alta-comida").hidden = true;
+      document.getElementById("resp-comida-nombre").textContent = `${momento}: ${texto}`;
+      document.getElementById("resp-comida-macros").textContent =
+        `${kcal} kcal · ${prot.toFixed(1)} g de proteína`;
+      document.getElementById("resp-comida-nota").textContent = nota;
+      document.getElementById("modal-respuesta-comida").hidden = false;
+
+      pedirPermisoNotificacion();
+      render();
+    } catch (err) {
+      mostrarAvisoDescansoPantalla(`No se pudo calcular con Gemini: ${err.message}`);
     } finally {
       if (btn) {
         btn.disabled = false;
         btn.textContent = "Calcular y guardar";
       }
     }
-
-    datos.comidas.push({
-      id: Date.now(),
-      fecha,
-      momento,
-      nombre: texto,
-      kcal,
-      prot
-    });
-    sincronizarBalanceDiario(fecha, utilizadasIA);
-    guardarDatos();
-
-    e.target.reset();
-    document.getElementById("modal-alta-comida").hidden = true;
-    document.getElementById("resp-comida-nombre").textContent = `${momento}: ${texto}`;
-    document.getElementById("resp-comida-macros").textContent =
-      `${kcal} kcal · ${prot.toFixed(1)} g de proteína`;
-    document.getElementById("resp-comida-nota").textContent = nota;
-    document.getElementById("modal-respuesta-comida").hidden = false;
-
-    pedirPermisoNotificacion();
-    render();
   });
 }
 
@@ -2248,19 +2205,20 @@ if (btnRecalcularBalance) {
       abrirModalPerfil(true);
       return;
     }
+    btnRecalcularBalance.disabled = true;
     try {
       const ia = await consultarCaloriasIA(fecha, "");
-      sincronizarBalanceDiario(
-        fecha,
-        ia && Number.isFinite(Number(ia.caloriasUtilizadasDia))
-          ? Number(ia.caloriasUtilizadasDia)
-          : null
-      );
-    } catch (_) {
-      sincronizarBalanceDiario(fecha, null);
+      if (!ia || !Number.isFinite(Number(ia.caloriasUtilizadasDia))) {
+        throw new Error("Gemini no devolvió calorías utilizadas válidas.");
+      }
+      sincronizarBalanceDiario(fecha, Number(ia.caloriasUtilizadasDia));
+      guardarDatos();
+      render();
+    } catch (err) {
+      mostrarAvisoDescansoPantalla(`No se pudo recalcular con Gemini: ${err.message}`);
+    } finally {
+      btnRecalcularBalance.disabled = false;
     }
-    guardarDatos();
-    render();
   });
 }
 
