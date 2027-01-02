@@ -1,4 +1,4 @@
-const SUPABASE_URL = "https://rtfdfdpitkkuwejzaowr.supabase.co";
+const SUPABASE_URL = "https://supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_SVi_T8aSQ9nRz8Rj0Hbfuw_ddZTefGl";
 
 const SYNC_SESSION_KEY = "fittracker_sb_session_v1";
@@ -96,7 +96,12 @@ function normalizarContenidoDatos(parsed) {
     ejercicios: Array.isArray(parsed?.ejercicios) ? parsed.ejercicios : [],
     comidas: Array.isArray(parsed?.comidas) ? parsed.comidas : [],
     grupos: Array.isArray(parsed?.grupos) ? parsed.grupos : [],
-    sesiones: Array.isArray(parsed?.sesiones) ? parsed.sesiones : []
+    sesiones: Array.isArray(parsed?.sesiones) ? parsed.sesiones : [],
+    perfil: parsed?.perfil && typeof parsed.perfil === "object" ? parsed.perfil : null,
+    balanceCalorico:
+      parsed?.balanceCalorico && typeof parsed.balanceCalorico === "object"
+        ? parsed.balanceCalorico
+        : {}
   };
 }
 
