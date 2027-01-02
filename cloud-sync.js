@@ -1,5 +1,5 @@
-const SUPABASE_URL = "https://supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_SVi_T8aSQ9nRz8Rj0Hbfuw_ddZTefGl";
+const SUPABASE_URL = "https://rtfdfdpitkkuwejzaowr.supabase.co";
+const PUBLISHABLE_KEY = "sb_publishable_SVi_T8aSQ9nRz8Rj0Hbfuw_ddZTefGl";
 
 const SYNC_SESSION_KEY = "fittracker_sb_session_v1";
 const SYNC_META_KEY = "fittracker_sb_meta_v1";
