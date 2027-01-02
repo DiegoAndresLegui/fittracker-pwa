@@ -4,6 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#09090b" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>FitTracker · Comidas</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="stylesheet" href="./style.css" />
@@ -89,14 +91,17 @@
   <div id="modal-alta-comida" class="modal-backdrop" hidden>
     <div class="modal-card form-grid" role="dialog" aria-modal="true" aria-labelledby="titulo-modal-comida">
       <h2 id="titulo-modal-comida">Cargar comida</h2>
-      <p class="muted modal-texto">Escribí lo que comiste sin gramos: asumimos una porción estándar × 1.10.</p>
+      <p class="muted modal-texto">Elegí la fecha y escribí lo que comiste sin gramos: asumimos una porción estándar × 1.10.</p>
       <form id="form-comida-popup" class="form-grid">
-        <select id="com-momento" required>
-          <option value="Desayuno">Desayuno</option>
-          <option value="Almuerzo">Almuerzo</option>
-          <option value="Merienda">Merienda</option>
-          <option value="Cena">Cena</option>
-        </select>
+        <div class="row-2">
+          <input id="com-fecha" type="date" aria-label="Fecha de la comida" required />
+          <select id="com-momento" required>
+            <option value="Desayuno">Desayuno</option>
+            <option value="Almuerzo">Almuerzo</option>
+            <option value="Merienda">Merienda</option>
+            <option value="Cena">Cena</option>
+          </select>
+        </div>
         <textarea id="com-texto" rows="3" placeholder="Ej: 2 tostadas con queso crema y café con leche" required></textarea>
         <button type="submit" id="btn-submit-comida">Calcular y guardar</button>
         <button type="button" id="btn-cancelar-comida" class="btn-ghost">Cancelar</button>
@@ -119,6 +124,12 @@
     <a class="tab" href="./index.html">Progreso</a>
     <a class="tab active" href="./comidas.html">Comidas</a>
   </nav>
+
+  <script src="./cloud-sync.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
+
 
   <script src="./cloud-sync.js"></script>
   <script src="./app.js"></script>
