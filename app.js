@@ -2119,6 +2119,8 @@ if (btnAbrirComida) {
       abrirModalPerfil(true);
       return;
     }
+    const comFecha = document.getElementById("com-fecha");
+    if (comFecha) comFecha.value = "";
     document.getElementById("modal-alta-comida").hidden = false;
   });
 }
@@ -2142,9 +2144,16 @@ if (formComidaPopup) {
   formComidaPopup.addEventListener("submit", async (e) => {
     e.preventDefault();
     const btn = document.getElementById("btn-submit-comida");
+    const comFechaEl = document.getElementById("com-fecha");
+    const fecha = String(comFechaEl?.value || "").trim();
     const momento = document.getElementById("com-momento").value;
     const texto = document.getElementById("com-texto").value.trim();
-    const fecha = inputFecha ? inputFecha.value : hoyLocal();
+
+    if (!fecha) {
+      mostrarAvisoDescansoPantalla("Elegí la fecha de la comida antes de guardar.");
+      if (comFechaEl) comFechaEl.focus();
+      return;
+    }
     if (!texto) return;
 
     if (btn) {
@@ -2176,9 +2185,19 @@ if (formComidaPopup) {
       sincronizarBalanceDiario(fecha, utilizadasIA);
       guardarDatos();
 
+      if (inputFecha) {
+        inputFecha.value = fecha;
+        sessionStorage.setItem(FECHA_KEY, fecha);
+        mesVisible = new Date(
+          Number(fecha.slice(0, 4)),
+          Number(fecha.slice(5, 7)) - 1,
+          1
+        );
+      }
+
       e.target.reset();
       document.getElementById("modal-alta-comida").hidden = true;
-      document.getElementById("resp-comida-nombre").textContent = `${momento}: ${texto}`;
+      document.getElementById("resp-comida-nombre").textContent = `${fecha} · ${momento}: ${texto}`;
       document.getElementById("resp-comida-macros").textContent =
         `${kcal} kcal · ${prot.toFixed(1)} g de proteína`;
       document.getElementById("resp-comida-nota").textContent = nota;
@@ -2196,6 +2215,7 @@ if (formComidaPopup) {
     }
   });
 }
+
 
 const btnRecalcularBalance = document.getElementById("btn-recalcular-balance");
 if (btnRecalcularBalance) {
