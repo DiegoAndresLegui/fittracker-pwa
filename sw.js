@@ -1,4 +1,4 @@
-const CACHE_NAME = "fittracker-v7.2.10";
+const CACHE_NAME = "fittracker-v7.3.0";
 const ASSETS = [
   "./",
   "./index.html",
@@ -8,7 +8,8 @@ const ASSETS = [
   "./style.css",
   "./app.js",
   "./manifest.json",
-  "./cloud-sync.js"
+  "./cloud-sync.js",
+  "./exercises.json"
 ];
 
 self.addEventListener("install", (event) => {
@@ -37,7 +38,7 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(
-    caches.match(event.request).then((cached) => {
+    caches.match(event.request, { ignoreSearch: true }).then((cached) => {
       if (cached) return cached;
       return fetch(event.request).catch(
         () => new Response("", { status: 503, statusText: "Offline" })
@@ -45,14 +46,20 @@ self.addEventListener("fetch", (event) => {
     })
   );
 });
+
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
+  const destino = event.notification.data?.url || "./entrenar.html";
   event.waitUntil(
     clients.matchAll({ type: "window", includeUncontrolled: true }).then((lista) => {
       for (const cliente of lista) {
-        if ("focus" in cliente) return cliente.focus();
+        if ("focus" in cliente) {
+          if ("navigate" in cliente) cliente.navigate(destino);
+          return cliente.focus();
+        }
       }
-      return clients.openWindow("./entrenar.html");
+      return clients.openWindow(destino);
     })
   );
 });
+
