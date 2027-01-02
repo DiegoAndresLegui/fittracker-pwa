@@ -1,11 +1,21 @@
 const STORAGE_KEY = "fittracker_data_v1";
 const FECHA_KEY = "fittracker_fecha";
 const SESION_KEY = "fittracker_sesion_activa";
+const RECORDATORIOS_KEY = "fittracker_recordatorios_v1";
 const DATASET_BASE = "./";
 const CATALOGO_URL = "./exercises.json";
 const MAX_SESION_MS = 4 * 60 * 60 * 1000;
 const DESCANSO_BASE_MS = 60 * 1000;
 const DESCANSO_EXTRA_MS = 15 * 1000;
+const FACTOR_PORCION_EXTRA = 1.1;
+
+const HORARIOS_RECORDATORIOS = [
+  { id: "peso-0800", hora: 8, minuto: 0, titulo: "Control de peso", cuerpo: "Registrá tu peso de hoy en Progreso.", url: "./index.html" },
+  { id: "comida-0830", hora: 8, minuto: 30, titulo: "Desayuno", cuerpo: "Cargá tu desayuno en Comidas.", url: "./comidas.html" },
+  { id: "comida-1330", hora: 13, minuto: 30, titulo: "Almuerzo", cuerpo: "Cargá tu almuerzo en Comidas.", url: "./comidas.html" },
+  { id: "comida-1800", hora: 18, minuto: 0, titulo: "Merienda", cuerpo: "Cargá tu merienda en Comidas.", url: "./comidas.html" },
+  { id: "comida-2200", hora: 22, minuto: 0, titulo: "Cena", cuerpo: "Cargá tu cena en Comidas.", url: "./comidas.html" }
+];
 
 const PLANES_POR_DEFECTO = [
   {
@@ -79,11 +89,24 @@ function cargarDatos() {
         ejercicios: parsed.ejercicios || [],
         comidas: parsed.comidas || [],
         grupos: parsed.grupos || [],
-        sesiones: parsed.sesiones || []
+        sesiones: parsed.sesiones || [],
+        perfil: parsed.perfil && typeof parsed.perfil === "object" ? parsed.perfil : null,
+        balanceCalorico:
+          parsed.balanceCalorico && typeof parsed.balanceCalorico === "object"
+            ? parsed.balanceCalorico
+            : {}
       };
     }
   } catch (_) {}
-  return { pesos: [], ejercicios: [], comidas: [], grupos: [], sesiones: [] };
+  return {
+    pesos: [],
+    ejercicios: [],
+    comidas: [],
+    grupos: [],
+    sesiones: [],
+    perfil: null,
+    balanceCalorico: {}
+  };
 }
 
 let datos = cargarDatos();
@@ -679,6 +702,362 @@ async function notificarFinDescanso(nombreEjercicio) {
   } catch (_) {}
 }
 
+function leerRecordatoriosEnviados() {
+  try {
+    const raw = localStorage.getItem(RECORDATORIOS_KEY);
+    return raw ? JSON.parse(raw) : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function guardarRecordatoriosEnviados(mapa) {
+  try {
+    localStorage.setItem(RECORDATORIOS_KEY, JSON.stringify(mapa));
+  } catch (_) {}
+}
+
+async function dispararNotificacionProgramada(item) {
+  mostrarAvisoDescansoPantalla(`${item.titulo}: ${item.cuerpo}`);
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  try {
+    const reg = await navigator.serviceWorker?.ready;
+    if (reg && reg.showNotification) {
+      await reg.showNotification(item.titulo, {
+        body: item.cuerpo,
+        icon: "./icons/icon-192.png",
+        tag: `fittracker-${item.id}`,
+        data: { url: item.url },
+        renotify: true
+      });
+    }
+  } catch (_) {}
+}
+
+function revisarRecordatoriosHorarios() {
+  const ahora = new Date();
+  const fecha = hoyLocal();
+  const minutosAhora = ahora.getHours() * 60 + ahora.getMinutes();
+  const enviados = leerRecordatoriosEnviados();
+  let cambio = false;
+
+  HORARIOS_RECORDATORIOS.forEach((item) => {
+    const objetivoMin = item.hora * 60 + item.minuto;
+    const clave = `${fecha}_${item.id}`;
+    if (!enviados[clave] && minutosAhora >= objetivoMin && minutosAhora <= objetivoMin + 20) {
+      enviados[clave] = true;
+      cambio = true;
+      dispararNotificacionProgramada(item);
+    }
+  });
+
+  if (cambio) {
+    guardarRecordatoriosEnviados(enviados);
+  }
+}
+
+function obtenerPesoReferencia(fecha) {
+  const ordenados = [...(datos.pesos || [])]
+    .map((p) => ({ ...p, kg: Number(p.kg) }))
+    .filter((p) => Number.isFinite(p.kg) && p.kg > 0)
+    .sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || b.id - a.id);
+
+  const hastaFecha = ordenados.find((p) => String(p.fecha) <= String(fecha));
+  if (hastaFecha) return hastaFecha.kg;
+  if (ordenados.length) return ordenados[0].kg;
+  const inicial = Number(datos.perfil?.pesoInicial || 0);
+  return inicial > 0 ? inicial : null;
+}
+
+function calcularGastoDiarioLocal(fecha) {
+  const p = datos.perfil;
+  const peso = obtenerPesoReferencia(fecha);
+  if (!p || !peso) return null;
+
+  const edad = Number(p.edad);
+  const altura = Number(p.altura);
+  const factorBase = Number(p.actividadBase || 1.2);
+  if (!edad || !altura) return null;
+
+  const baseSexo = p.sexo === "mujer" ? -161 : 5;
+  const tmb = 10 * peso + 6.25 * altura - 5 * edad + baseSexo;
+  const baseDiaria = tmb * factorBase;
+
+  const sesionesDia = (datos.sesiones || []).filter((s) => s.fecha === fecha);
+  const minSesiones = sesionesDia.reduce((acc, s) => acc + Number(s.duracionMs || 0) / 60000, 0);
+  const ejerciciosDia = (datos.ejercicios || []).filter((e) => e.fecha === fecha);
+  const seriesDia = ejerciciosDia.reduce((acc, e) => acc + Number(e.series || 1), 0);
+  const minEstimados = minSesiones > 0 ? minSesiones : seriesDia * 2.5;
+  const gastoEntreno = minEstimados * peso * 0.085;
+
+  const utilizadas = Math.round(baseDiaria + gastoEntreno);
+  return {
+    utilizadas,
+    gastoEntreno: Math.round(gastoEntreno),
+    pesoUsado: peso
+  };
+}
+
+function estimarComidaLocalConFactor(texto) {
+  const t = String(texto || "").toLowerCase();
+  const reglas = [
+    { re: /huevo/, kcal: 78, prot: 6.3 },
+    { re: /tostad|pan /, kcal: 85, prot: 2.8 },
+    { re: /queso crema|casancrem|mendicrim/, kcal: 60, prot: 1.5 },
+    { re: /queso/, kcal: 105, prot: 7.0 },
+    { re: /cafe|café/, kcal: 45, prot: 2.2 },
+    { re: /leche|yogur/, kcal: 115, prot: 6.5 },
+    { re: /banana/, kcal: 105, prot: 1.3 },
+    { re: /manzana|pera|naranja|fruta/, kcal: 75, prot: 0.6 },
+    { re: /avena/, kcal: 155, prot: 5.5 },
+    { re: /pollo|pechuga/, kcal: 245, prot: 42.0 },
+    { re: /carne|asado|bife|milanesa/, kcal: 320, prot: 34.0 },
+    { re: /atun|atún|pescado|merluza|salmon|salmón/, kcal: 190, prot: 30.0 },
+    { re: /arroz|fideo|pasta|ñoqui/, kcal: 270, prot: 7.5 },
+    { re: /papa|batata|pure|puré/, kcal: 175, prot: 3.2 },
+    { re: /ensalada|verdura|tomate|lechuga/, kcal: 65, prot: 2.0 },
+    { re: /palta|aguacate/, kcal: 120, prot: 1.5 },
+    { re: /empanada/, kcal: 260, prot: 10.0 },
+    { re: /pizza/, kcal: 285, prot: 12.0 }
+  ];
+
+  let kcalBase = 0;
+  let protBase = 0;
+  let coincidencias = 0;
+
+  reglas.forEach((r) => {
+    if (r.re.test(t)) {
+      kcalBase += r.kcal;
+      protBase += r.prot;
+      coincidencias += 1;
+    }
+  });
+
+  if (!coincidencias) {
+    kcalBase = 320;
+    protBase = 14;
+  }
+
+  return {
+    kcal: Math.round(kcalBase * FACTOR_PORCION_EXTRA),
+    prot: Number((protBase * FACTOR_PORCION_EXTRA).toFixed(1)),
+    nota: "Estimación local con porción estándar × 1.10 (sin conexión o sin sesión en Supabase)."
+  };
+}
+
+function armarContextoIA(fecha, textoComida = "") {
+  const ejerciciosDia = (datos.ejercicios || [])
+    .filter((e) => e.fecha === fecha)
+    .map((e) => ({
+      nombre: e.nombre,
+      series: Number(e.series || 1),
+      reps: Number(e.reps || 0),
+      pesoKg: Number(e.peso || 0)
+    }));
+
+  const sesionesDia = (datos.sesiones || [])
+    .filter((s) => s.fecha === fecha)
+    .map((s) => ({
+      grupo: s.grupo,
+      minutos: Math.round(Number(s.duracionMs || 0) / 60000)
+    }));
+
+  return {
+    fecha,
+    perfil: datos.perfil || null,
+    pesoKg: obtenerPesoReferencia(fecha),
+    ejerciciosDia,
+    sesionesDia,
+    textoComida: String(textoComida || "").trim(),
+    factorPorcion: FACTOR_PORCION_EXTRA
+  };
+}
+
+async function consultarCaloriasIA(fecha, textoComida = "") {
+  if (!navigator.onLine || typeof renovarTokenSiHaceFalta !== "function") {
+    return null;
+  }
+  const sesion = await renovarTokenSiHaceFalta();
+  if (!sesion?.access_token) return null;
+
+  const res = await fetch(`${SUPABASE_URL}/functions/v1/calcular-calorias-ia`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      apikey: SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${sesion.access_token}`
+    },
+    body: JSON.stringify(armarContextoIA(fecha, textoComida))
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.json();
+}
+
+function sincronizarBalanceDiario(fecha, utilizadasExplicita = null) {
+  if (!datos.balanceCalorico || typeof datos.balanceCalorico !== "object") {
+    datos.balanceCalorico = {};
+  }
+  const consumidas = Math.round(
+    (datos.comidas || [])
+      .filter((c) => c.fecha === fecha)
+      .reduce((acc, c) => acc + Number(c.kcal || 0), 0)
+  );
+  const previo = datos.balanceCalorico[fecha]?.utilizadas;
+  const local = calcularGastoDiarioLocal(fecha);
+  const utilizadas =
+    utilizadasExplicita !== null
+      ? Math.round(utilizadasExplicita)
+      : local
+      ? local.utilizadas
+      : Number(previo || 0);
+
+  datos.balanceCalorico[fecha] = {
+    fecha,
+    consumidas,
+    utilizadas
+  };
+}
+
+function renderGraficoCalorias() {
+  const canvas = document.getElementById("grafico-calorias");
+  if (!canvas) return;
+
+  const ctx = canvas.getContext("2d");
+  const rect = canvas.getBoundingClientRect();
+  const width = Math.max(260, Math.round(rect.width || canvas.parentElement.clientWidth - 32 || 320));
+  const height = 170;
+  const dpr = window.devicePixelRatio || 1;
+
+  canvas.width = Math.round(width * dpr);
+  canvas.height = Math.round(height * dpr);
+  canvas.style.width = `${width}px`;
+  canvas.style.height = `${height}px`;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+
+  const serie = Object.values(datos.balanceCalorico || {})
+    .filter((d) => d && d.fecha && (Number(d.consumidas) > 0 || Number(d.utilizadas) > 0))
+    .sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)))
+    .slice(-14);
+
+  if (!serie.length) {
+    ctx.fillStyle = "#e4e4e7";
+    ctx.font = "13px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("Cargá tu perfil y una comida para ver el gráfico", width / 2, height / 2);
+    return;
+  }
+
+  const todos = serie.flatMap((d) => [Number(d.consumidas || 0), Number(d.utilizadas || 0)]);
+  let minVal = Math.min(...todos);
+  let maxVal = Math.max(...todos);
+  const margen = Math.max(150, (maxVal - minVal) * 0.2);
+  minVal = Math.max(0, minVal - margen);
+  maxVal += margen;
+
+  const pad = { top: 18, right: 16, bottom: 26, left: 48 };
+  const plotW = width - pad.left - pad.right;
+  const plotH = height - pad.top - pad.bottom;
+
+  const xPos = (i) =>
+    serie.length === 1 ? pad.left + plotW / 2 : pad.left + (i / (serie.length - 1)) * plotW;
+  const yPos = (v) => pad.top + plotH - ((v - minVal) / (maxVal - minVal || 1)) * plotH;
+
+  ctx.strokeStyle = "rgba(212, 175, 55, 0.25)";
+  ctx.lineWidth = 1;
+  ctx.fillStyle = "#ffffff";
+  ctx.font = "11px system-ui, sans-serif";
+  ctx.textAlign = "right";
+  ctx.textBaseline = "middle";
+
+  for (let i = 0; i <= 2; i++) {
+    const val = minVal + ((maxVal - minVal) * i) / 2;
+    const y = yPos(val);
+    ctx.beginPath();
+    ctx.moveTo(pad.left, y);
+    ctx.lineTo(width - pad.right, y);
+    ctx.stroke();
+    ctx.fillText(String(Math.round(val)), pad.left - 6, y);
+  }
+
+  const dibujarLinea = (clave, color) => {
+    if (serie.length > 1) {
+      ctx.beginPath();
+      serie.forEach((d, i) => {
+        const x = xPos(i);
+        const y = yPos(Number(d[clave] || 0));
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 2.4;
+      ctx.lineJoin = "round";
+      ctx.stroke();
+    }
+    serie.forEach((d, i) => {
+      ctx.beginPath();
+      ctx.arc(xPos(i), yPos(Number(d[clave] || 0)), 3.6, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+    });
+  };
+
+  dibujarLinea("utilizadas", "#ffffff");
+  dibujarLinea("consumidas", "#f1d279");
+
+  const etiquetaCorta = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+  ctx.fillStyle = "#e4e4e7";
+  ctx.textBaseline = "top";
+  ctx.textAlign = "left";
+  ctx.fillText(etiquetaCorta(String(serie[0].fecha)), pad.left, pad.top + plotH + 8);
+  if (serie.length > 1) {
+    ctx.textAlign = "right";
+    ctx.fillText(
+      etiquetaCorta(String(serie[serie.length - 1].fecha)),
+      width - pad.right,
+      pad.top + plotH + 8
+    );
+  }
+}
+
+function abrirModalPerfil(obligatorio = false) {
+  const modal = document.getElementById("modal-perfil-unico");
+  const btnCerrar = document.getElementById("btn-cerrar-perfil");
+  if (!modal) return;
+  if (datos.perfil) {
+    document.getElementById("perf-sexo").value = datos.perfil.sexo || "hombre";
+    document.getElementById("perf-edad").value = datos.perfil.edad || "";
+    document.getElementById("perf-altura").value = datos.perfil.altura || "";
+    document.getElementById("perf-peso-inicial").value = datos.perfil.pesoInicial || "";
+    document.getElementById("perf-actividad").value = String(datos.perfil.actividadBase || "1.2");
+    document.getElementById("perf-objetivo").value = datos.perfil.objetivo || "mantener";
+  }
+  if (btnCerrar) btnCerrar.hidden = obligatorio;
+  modal.hidden = false;
+}
+
+function renderModuloComidas(fecha) {
+  if (document.body.dataset.page !== "comidas") return;
+  sincronizarBalanceDiario(fecha);
+
+  const resumenEl = document.getElementById("cal-balance-resumen");
+  const reg = datos.balanceCalorico?.[fecha] || { consumidas: 0, utilizadas: 0 };
+  if (resumenEl) {
+    if (!datos.perfil) {
+      resumenEl.textContent = "Completá tu perfil para calcular tus calorías diarias.";
+    } else if (reg.utilizadas > 0) {
+      const diff = reg.utilizadas - reg.consumidas;
+      resumenEl.textContent =
+        `Consumidas: ${reg.consumidas} kcal · Utilizadas: ${reg.utilizadas} kcal · ` +
+        (diff >= 0 ? `Restan ${diff} kcal` : `Superávit de ${Math.abs(diff)} kcal`);
+    } else {
+      resumenEl.textContent = "Cargá tu peso actual en Perfil o Progreso para estimar las utilizadas.";
+    }
+  }
+
+  renderGraficoCalorias();
+}
 function actualizarRelojesEntrenar() {
   const sesion = cargarSesionActiva();
   if (!sesion) return;
@@ -983,6 +1362,7 @@ function renderPaginaEntrenar() {
     timerInterval = setInterval(actualizarRelojesEntrenar, 250);
   }
 }
+
 const btnAddSerieFila = document.getElementById("btn-add-serie-fila");
 if (btnAddSerieFila) {
   btnAddSerieFila.addEventListener("click", () => {
@@ -1388,8 +1768,8 @@ function render() {
   const comsDia = (datos.comidas || []).filter((c) => c.fecha === fecha);
   const sesDia = (datos.sesiones || []).filter((s) => s.fecha === fecha);
 
-  const kcal = comsDia.reduce((acc, c) => acc + c.kcal, 0);
-  const prot = comsDia.reduce((acc, c) => acc + c.prot, 0);
+  const kcal = comsDia.reduce((acc, c) => acc + Number(c.kcal || 0), 0);
+  const prot = comsDia.reduce((acc, c) => acc + Number(c.prot || 0), 0);
   const series = ejsDia.reduce((acc, e) => acc + Number(e.series || 1), 0);
   const volTotal = ejsDia.reduce((acc, e) => acc + Number(e.series || 1) * e.reps * e.peso, 0);
   const pesosOrdenados = [...(datos.pesos || [])].sort(
@@ -1485,12 +1865,13 @@ function render() {
   if (listaCom) {
     listaCom.replaceChildren();
     if (!comsDia.length) {
-      listaCom.append(crearItem("Sin comidas hoy", "Registrá calorías y proteína"));
+      listaCom.append(crearItem("Sin comidas hoy", "Tocá «+ Cargar comida» para calcular"));
     } else {
       comsDia.forEach((c) => {
         listaCom.append(
           crearItem(`${c.momento}: ${c.nombre}`, `${c.kcal} kcal · ${c.prot} g proteína`, () => {
             datos.comidas = datos.comidas.filter((x) => x.id !== c.id);
+            sincronizarBalanceDiario(fecha);
             guardarDatos();
             render();
           })
@@ -1505,6 +1886,7 @@ function render() {
   actualizarBarraSesionGlobal();
   renderCalendario();
   renderGraficoPeso();
+  renderModuloComidas(fecha);
 }
 
 if (inputFecha) {
@@ -1670,6 +2052,7 @@ async function registrarPesoYMostrarFeedback(fecha, kg, nota, archivoFoto) {
     foto
   };
   datos.pesos.push(nuevo);
+  sincronizarBalanceDiario(fecha);
   if (!guardarDatos()) {
     nuevo.foto = null;
     guardarDatos();
@@ -1723,28 +2106,175 @@ if (formPeso) {
   });
 }
 
-const formComida = document.getElementById("form-comida");
-if (formComida) {
-  formComida.addEventListener("submit", (e) => {
+const btnAbrirPerfil = document.getElementById("btn-abrir-perfil");
+if (btnAbrirPerfil) {
+  btnAbrirPerfil.addEventListener("click", () => abrirModalPerfil(false));
+}
+
+const btnCerrarPerfil = document.getElementById("btn-cerrar-perfil");
+if (btnCerrarPerfil) {
+  btnCerrarPerfil.addEventListener("click", () => {
+    document.getElementById("modal-perfil-unico").hidden = true;
+  });
+}
+
+const formPerfilUnico = document.getElementById("form-perfil-unico");
+if (formPerfilUnico) {
+  formPerfilUnico.addEventListener("submit", async (e) => {
     e.preventDefault();
+    const pesoIniRaw = document.getElementById("perf-peso-inicial").value;
+    const pesoIni = pesoIniRaw !== "" ? Number(pesoIniRaw) : null;
+    datos.perfil = {
+      sexo: document.getElementById("perf-sexo").value,
+      edad: Number(document.getElementById("perf-edad").value),
+      altura: Number(document.getElementById("perf-altura").value),
+      pesoInicial: pesoIni,
+      actividadBase: Number(document.getElementById("perf-actividad").value),
+      objetivo: document.getElementById("perf-objetivo").value
+    };
+    const fecha = inputFecha ? inputFecha.value : hoyLocal();
+    if (pesoIni && !(datos.pesos || []).length) {
+      datos.pesos.push({ id: Date.now(), fecha, kg: pesoIni, nota: "Peso inicial", foto: null });
+    }
+    document.getElementById("modal-perfil-unico").hidden = true;
+    sincronizarBalanceDiario(fecha);
+    guardarDatos();
+    pedirPermisoNotificacion();
+    render();
+  });
+}
+
+const btnAbrirComida = document.getElementById("btn-abrir-comida");
+if (btnAbrirComida) {
+  btnAbrirComida.addEventListener("click", () => {
+    if (!datos.perfil) {
+      abrirModalPerfil(true);
+      return;
+    }
+    document.getElementById("modal-alta-comida").hidden = false;
+  });
+}
+
+const btnCancelarComida = document.getElementById("btn-cancelar-comida");
+if (btnCancelarComida) {
+  btnCancelarComida.addEventListener("click", () => {
+    document.getElementById("modal-alta-comida").hidden = true;
+  });
+}
+
+const btnCerrarRespComida = document.getElementById("btn-cerrar-resp-comida");
+if (btnCerrarRespComida) {
+  btnCerrarRespComida.addEventListener("click", () => {
+    document.getElementById("modal-respuesta-comida").hidden = true;
+  });
+}
+
+const formComidaPopup = document.getElementById("form-comida-popup");
+if (formComidaPopup) {
+  formComidaPopup.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById("btn-submit-comida");
+    const momento = document.getElementById("com-momento").value;
+    const texto = document.getElementById("com-texto").value.trim();
+    const fecha = inputFecha ? inputFecha.value : hoyLocal();
+    if (!texto) return;
+
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "Calculando...";
+    }
+
+    let kcal = 0;
+    let prot = 0;
+    let nota = "";
+    let utilizadasIA = null;
+
+    try {
+      const ia = await consultarCaloriasIA(fecha, texto);
+      if (ia && Number.isFinite(Number(ia.comidaKcal))) {
+        kcal = Math.round(Number(ia.comidaKcal));
+        prot = Number(Number(ia.comidaProt || 0).toFixed(1));
+        nota = String(ia.nota || "Calculado con IA aplicando porción estándar × 1.10.");
+        if (Number.isFinite(Number(ia.caloriasUtilizadasDia))) {
+          utilizadasIA = Number(ia.caloriasUtilizadasDia);
+        }
+      } else {
+        const loc = estimarComidaLocalConFactor(texto);
+        kcal = loc.kcal;
+        prot = loc.prot;
+        nota = loc.nota;
+      }
+    } catch (_) {
+      const loc = estimarComidaLocalConFactor(texto);
+      kcal = loc.kcal;
+      prot = loc.prot;
+      nota = loc.nota;
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = "Calcular y guardar";
+      }
+    }
+
     datos.comidas.push({
       id: Date.now(),
-      fecha: inputFecha.value,
-      momento: document.getElementById("com-momento").value,
-      nombre: document.getElementById("com-nombre").value.trim(),
-      kcal: Number(document.getElementById("com-kcal").value),
-      prot: Number(document.getElementById("com-prot").value)
+      fecha,
+      momento,
+      nombre: texto,
+      kcal,
+      prot
     });
+    sincronizarBalanceDiario(fecha, utilizadasIA);
+    guardarDatos();
+
     e.target.reset();
+    document.getElementById("modal-alta-comida").hidden = true;
+    document.getElementById("resp-comida-nombre").textContent = `${momento}: ${texto}`;
+    document.getElementById("resp-comida-macros").textContent =
+      `${kcal} kcal · ${prot.toFixed(1)} g de proteína`;
+    document.getElementById("resp-comida-nota").textContent = nota;
+    document.getElementById("modal-respuesta-comida").hidden = false;
+
+    pedirPermisoNotificacion();
+    render();
+  });
+}
+
+const btnRecalcularBalance = document.getElementById("btn-recalcular-balance");
+if (btnRecalcularBalance) {
+  btnRecalcularBalance.addEventListener("click", async () => {
+    const fecha = inputFecha ? inputFecha.value : hoyLocal();
+    if (!datos.perfil) {
+      abrirModalPerfil(true);
+      return;
+    }
+    try {
+      const ia = await consultarCaloriasIA(fecha, "");
+      sincronizarBalanceDiario(
+        fecha,
+        ia && Number.isFinite(Number(ia.caloriasUtilizadasDia))
+          ? Number(ia.caloriasUtilizadasDia)
+          : null
+      );
+    } catch (_) {
+      sincronizarBalanceDiario(fecha, null);
+    }
     guardarDatos();
     render();
   });
 }
 
 asegurarPlanesPorDefecto();
-window.addEventListener("resize", renderGraficoPeso);
+window.addEventListener("resize", () => {
+  renderGraficoPeso();
+  renderGraficoCalorias();
+});
 render();
 cargarCatalogo();
+
+if (document.body.dataset.page === "comidas" && !datos.perfil) {
+  abrirModalPerfil(true);
+}
 
 const modalPeso = document.getElementById("modal-peso");
 if (modalPeso && document.body.dataset.page === "home") {
@@ -1774,6 +2304,14 @@ if (modalPeso && document.body.dataset.page === "home") {
   });
 }
 
+revisarRecordatoriosHorarios();
+setInterval(revisarRecordatoriosHorarios, 30 * 1000);
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") {
+    revisarRecordatoriosHorarios();
+  }
+});
+
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("./sw.js").catch((err) => {
@@ -1781,258 +2319,3 @@ if ("serviceWorker" in navigator) {
     });
   });
 }
-
-let resultadosOFF = [];
-
-function extraerMacrosOFF(prod) {
-  const n = prod?.nutriments || {};
-  const kcalRaw =
-    n["energy-kcal_100g"] ??
-    n["energy-kcal"] ??
-    (Number.isFinite(Number(n["energy_100g"])) ? Number(n["energy_100g"]) / 4.184 : 0);
-  const protRaw = n["proteins_100g"] ?? n["proteins"] ?? 0;
-
-  const kcal100 = Math.max(0, Math.round(Number(kcalRaw) || 0));
-  const prot100 = Math.max(0, Number((Number(protRaw) || 0).toFixed(1)));
-  const nombreBase = String(prod.product_name_es || prod.product_name || "").trim();
-  const marca = String(prod.brands || "").split(",")[0].trim();
-
-  return {
-    id: String(prod.code || nombreBase || Math.random()),
-    nombre: marca ? `${nombreBase} (${marca})` : nombreBase,
-    kcal100,
-    prot100
-  };
-}
-
-function recalcularMacrosOFF() {
-  const sel = document.getElementById("off-resultados");
-  const gramosEl = document.getElementById("com-gramos");
-  const nombreEl = document.getElementById("com-nombre");
-  const kcalEl = document.getElementById("com-kcal");
-  const protEl = document.getElementById("com-prot");
-  if (!sel || !gramosEl || !kcalEl || !protEl) return;
-
-  const prod = resultadosOFF.find((p) => p.id === sel.value);
-  if (!prod) return;
-
-  const gramos = Number(gramosEl.value || 100);
-  const factor = gramos / 100;
-
-  if (nombreEl) nombreEl.value = `${prod.nombre} (${gramos} g)`;
-  kcalEl.value = Math.round(prod.kcal100 * factor);
-  protEl.value = (prod.prot100 * factor).toFixed(1);
-}
-
-async function fetchJsonConTimeout(url, timeoutMs = 8000) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetch(url, {
-      method: "GET",
-      mode: "cors",
-      credentials: "omit",
-      signal: controller.signal
-    });
-    if (!res.ok) return null;
-    return await res.json();
-  } catch (_) {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-const RESPALDO_BASICOS_OFF = [
-  { id: "bas-pollo-pechuga", nombre: "Pechuga de pollo cocida", kcal100: 165, prot100: 31.0 },
-  { id: "bas-pollo-pata", nombre: "Pata y muslo de pollo sin piel cocido", kcal100: 177, prot100: 24.0 },
-  { id: "bas-carne-nalga", nombre: "Nalga / bola de lomo cocida", kcal100: 195, prot100: 29.0 },
-  { id: "bas-carne-peceto", nombre: "Peceto cocido", kcal100: 180, prot100: 30.0 },
-  { id: "bas-carne-lomo", nombre: "Bife de lomo / cuadril magro cocido", kcal100: 205, prot100: 28.5 },
-  { id: "bas-carne-picada", nombre: "Carne picada especial cocida", kcal100: 215, prot100: 26.0 },
-  { id: "bas-asado-vacio", nombre: "Vacío / asado de tira cocido", kcal100: 290, prot100: 24.5 },
-  { id: "bas-cerdo-carre", nombre: "Carré / solomillo de cerdo cocido", kcal100: 190, prot100: 27.5 },
-  { id: "bas-merluza", nombre: "Filet de merluza cocido", kcal100: 115, prot100: 23.0 },
-  { id: "bas-atun", nombre: "Atún al natural escurrido", kcal100: 116, prot100: 25.5 },
-  { id: "bas-huevo", nombre: "Huevo entero cocido", kcal100: 143, prot100: 12.6 },
-  { id: "bas-clara", nombre: "Clara de huevo", kcal100: 52, prot100: 10.9 },
-  { id: "bas-arroz-cocido", nombre: "Arroz blanco cocido", kcal100: 130, prot100: 2.7 },
-  { id: "bas-arroz-integral", nombre: "Arroz integral cocido", kcal100: 123, prot100: 2.7 },
-  { id: "bas-arroz-crudo", nombre: "Arroz blanco crudo", kcal100: 360, prot100: 7.0 },
-  { id: "bas-fideos-cocidos", nombre: "Fideos secos cocidos", kcal100: 158, prot100: 5.8 },
-  { id: "bas-polenta-cocida", nombre: "Polenta cocida en agua", kcal100: 70, prot100: 1.6 },
-  { id: "bas-avena", nombre: "Avena arrollada seca", kcal100: 389, prot100: 16.9 },
-  { id: "bas-lentejas", nombre: "Lentejas cocidas", kcal100: 116, prot100: 9.0 },
-  { id: "bas-garbanzos", nombre: "Garbanzos cocidos", kcal100: 164, prot100: 8.9 },
-  { id: "bas-porotos", nombre: "Porotos negros / alubias cocidos", kcal100: 132, prot100: 8.9 },
-  { id: "bas-papa", nombre: "Papa hervida", kcal100: 87, prot100: 1.9 },
-  { id: "bas-batata", nombre: "Batata cocida / al horno", kcal100: 90, prot100: 2.0 },
-  { id: "bas-mandioca", nombre: "Mandioca hervida", kcal100: 160, prot100: 1.4 },
-  { id: "bas-zapallo", nombre: "Zapallo anco / calabaza cocida", kcal100: 40, prot100: 1.0 },
-  { id: "bas-tomate", nombre: "Tomate redondo / perita crudo", kcal100: 18, prot100: 0.9 },
-  { id: "bas-lechuga", nombre: "Lechuga cruda", kcal100: 15, prot100: 1.4 },
-  { id: "bas-cebolla", nombre: "Cebolla cruda", kcal100: 40, prot100: 1.1 },
-  { id: "bas-morron", nombre: "Morrón rojo / verde crudo", kcal100: 26, prot100: 1.0 },
-  { id: "bas-zanahoria", nombre: "Zanahoria cruda", kcal100: 41, prot100: 0.9 },
-  { id: "bas-brocoli", nombre: "Brócoli hervido / al vapor", kcal100: 35, prot100: 2.4 },
-  { id: "bas-espinaca", nombre: "Espinaca / acelga cocida", kcal100: 23, prot100: 3.0 },
-  { id: "bas-zapallito", nombre: "Zapallito verde / zucchini cocido", kcal100: 17, prot100: 1.2 },
-  { id: "bas-berenjena", nombre: "Berenjena cocida", kcal100: 35, prot100: 0.8 },
-  { id: "bas-palta", nombre: "Palta", kcal100: 160, prot100: 2.0 },
-  { id: "bas-banana", nombre: "Banana", kcal100: 89, prot100: 1.1 },
-  { id: "bas-manzana", nombre: "Manzana", kcal100: 52, prot100: 0.3 },
-  { id: "bas-naranja", nombre: "Naranja", kcal100: 47, prot100: 0.9 },
-  { id: "bas-mandarina", nombre: "Mandarina", kcal100: 53, prot100: 0.8 },
-  { id: "bas-pera", nombre: "Pera", kcal100: 57, prot100: 0.4 },
-  { id: "bas-frutilla", nombre: "Frutilla", kcal100: 32, prot100: 0.7 },
-  { id: "bas-durazno", nombre: "Durazno", kcal100: 39, prot100: 0.9 },
-  { id: "bas-sandia", nombre: "Sandía", kcal100: 30, prot100: 0.6 },
-  { id: "bas-melon", nombre: "Melón", kcal100: 34, prot100: 0.8 },
-  { id: "bas-uva", nombre: "Uva", kcal100: 69, prot100: 0.7 },
-  { id: "bas-pan-frances", nombre: "Pan francés / miñón", kcal100: 270, prot100: 9.0 },
-  { id: "bas-pan-lactal", nombre: "Pan lactal / integral", kcal100: 265, prot100: 8.5 },
-  { id: "bas-leche-desc", nombre: "Leche descremada", kcal100: 35, prot100: 3.4 },
-  { id: "bas-leche-ent", nombre: "Leche entera", kcal100: 61, prot100: 3.2 },
-  { id: "bas-yogur-desc", nombre: "Yogur descremado natural", kcal100: 45, prot100: 4.3 },
-  { id: "bas-yogur-griego", nombre: "Yogur griego natural sin azúcar", kcal100: 97, prot100: 9.0 },
-  { id: "bas-queso-cremoso", nombre: "Queso cremoso / port salut light", kcal100: 210, prot100: 24.0 },
-  { id: "bas-ricota", nombre: "Ricota magra", kcal100: 138, prot100: 11.4 },
-  { id: "bas-whey", nombre: "Proteína whey en polvo", kcal100: 400, prot100: 80.0 },
-  { id: "bas-aceite-oliva", nombre: "Aceite de oliva / girasol", kcal100: 884, prot100: 0.0 }
-];
-
-function normalizarTextoBusqueda(txt) {
-  return String(txt || "")
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-}
-
-async function buscarEnOpenFoodFacts(termino) {
-  const limpio = String(termino || "").trim();
-  const sel = document.getElementById("off-resultados");
-  const btn = document.getElementById("btn-off-buscar");
-  if (!limpio || !sel || !btn) return;
-
-  btn.disabled = true;
-  btn.textContent = "Buscando...";
-  sel.hidden = false;
-  sel.replaceChildren();
-  const cargando = document.createElement("option");
-  cargando.value = "";
-  cargando.textContent = "Buscando alimentos...";
-  sel.append(cargando);
-
-  try {
-    const esCodigo = /^\d{8,14}$/.test(limpio);
-    const qNorm = normalizarTextoBusqueda(limpio);
-    const basicosCoincidentes = esCodigo
-      ? []
-      : RESPALDO_BASICOS_OFF.filter((b) => normalizarTextoBusqueda(b.nombre).includes(qNorm));
-
-    const fields = "code,product_name,product_name_es,brands,nutriments";
-    const proto = "https:" + "/" + "/";
-    const domSearch = "search." + "openfoodfacts" + ".org";
-    const domWorld = "world." + "openfoodfacts" + ".org";
-    const domNet = "world." + "openfoodfacts" + ".net";
-    let crudos = [];
-
-    if (esCodigo) {
-      const code = encodeURIComponent(limpio);
-      const data =
-        (await fetchJsonConTimeout(proto + domWorld + "/api/v2/product/" + code + ".json?fields=" + fields)) ||
-        (await fetchJsonConTimeout(proto + domNet + "/api/v2/product/" + code + ".json?fields=" + fields));
-      if (data && data.status === 1 && data.product) {
-        crudos = [data.product];
-      }
-    } else {
-      const q = encodeURIComponent(limpio);
-      const urls = [
-        proto + domSearch + "/search?q=" + q + "&page_size=12&fields=" + fields,
-        proto + domWorld + "/api/v2/search?categories_tags_en=" + q + "&page_size=12&fields=" + fields
-      ];
-
-      for (const url of urls) {
-        const data = await fetchJsonConTimeout(url);
-        const lista = data?.hits || data?.products || [];
-        const filtrados = lista.filter(
-          (p) => (p.product_name_es || p.product_name) && p.nutriments
-        );
-        if (filtrados.length) {
-          crudos = filtrados;
-          break;
-        }
-      }
-    }
-
-    const remotos = crudos
-      .map(extraerMacrosOFF)
-      .filter((p) => p.nombre && (p.kcal100 > 0 || p.prot100 > 0));
-
-    const idsVistos = new Set(basicosCoincidentes.map((b) => b.id));
-    const remotosSinDuplicar = remotos.filter((r) => !idsVistos.has(r.id));
-
-    resultadosOFF = [...basicosCoincidentes, ...remotosSinDuplicar];
-
-    sel.replaceChildren();
-    if (!resultadosOFF.length) {
-      const vacio = document.createElement("option");
-      vacio.value = "";
-      vacio.textContent = "Sin resultados (probá código de barras o palabra más corta)";
-      sel.append(vacio);
-      return;
-    }
-
-    const optInicial = document.createElement("option");
-    optInicial.value = "";
-    optInicial.textContent = "Elegí un producto (" + resultadosOFF.length + ")";
-    sel.append(optInicial);
-
-    basicosCoincidentes.forEach((p) => {
-      const opt = document.createElement("option");
-      opt.value = p.id;
-      opt.textContent = "★ " + p.nombre + " · " + p.kcal100 + " kcal · " + p.prot100 + " g prot / 100 g";
-      sel.append(opt);
-    });
-
-    remotosSinDuplicar.forEach((p) => {
-      const opt = document.createElement("option");
-      opt.value = p.id;
-      opt.textContent = p.nombre + " · " + p.kcal100 + " kcal · " + p.prot100 + " g prot / 100 g";
-      sel.append(opt);
-    });
-
-    if (resultadosOFF.length === 1) {
-      sel.value = resultadosOFF[0].id;
-      const gramosEl = document.getElementById("com-gramos");
-      if (gramosEl && !gramosEl.value) gramosEl.value = "100";
-      recalcularMacrosOFF();
-    }
-  } finally {
-    btn.disabled = false;
-    btn.textContent = "Buscar";
-  }
-}
-
-(function iniciarBuscadorOFF() {
-  const input = document.getElementById("off-query");
-  const btn = document.getElementById("btn-off-buscar");
-  const sel = document.getElementById("off-resultados");
-  const gramosEl = document.getElementById("com-gramos");
-  if (!input || !btn || !sel) return;
-
-  btn.addEventListener("click", () => buscarEnOpenFoodFacts(input.value));
-  input.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      buscarEnOpenFoodFacts(input.value);
-    }
-  });
-  sel.addEventListener("change", () => {
-    if (gramosEl && !gramosEl.value) gramosEl.value = "100";
-    recalcularMacrosOFF();
-  });
-  if (gramosEl) {
-    gramosEl.addEventListener("input", recalcularMacrosOFF);
-  }
-})();
